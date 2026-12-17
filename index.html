@@ -279,6 +279,7 @@
   .lvl-form label { display: grid; gap: 4px; font-size: .8125rem; color: var(--label-2); letter-spacing: 0; }
   .lvl-form input { font: inherit; font-size: 1rem; font-variant-numeric: tabular-nums; padding: 10px 12px; border-radius: var(--r-sm);
     border: 0; background: var(--bg); color: var(--label); width: 100%; min-width: 0; }
+  .lvl-form select { font: inherit; font-size: 1rem; padding: 10px 12px; border-radius: var(--r-sm); border: 0; background: var(--fill); color: var(--label); min-width: 0; }
   .lvl-form input:focus { outline: 2px solid var(--blue); outline-offset: 0; }
   .lvl-form .err { grid-column: 1 / -1; color: var(--red); font-size: .8125rem; min-height: 0; }
   .pending { display: inline-flex; align-items: center; gap: 6px; font-size: .8125rem; color: var(--label-2); }
@@ -963,15 +964,46 @@
     if (!canControl(b)) return `<div><h3>Controls</h3><div class="ctl-note">${stale(b.updated_at) ? "This bot isn’t reporting right now, so it can’t take commands." : "Controls need bot version 3.12 or later. This bot gets them at its next MT5 restart."}</div></div>`;
     const paused = /paused from the dashboard/.test(b.state || ""), nOpen = (b.open || []).length, pend = pendingFor(b);
     if (acctHalted(b)) return `<div class="ctl"><h3>Controls</h3><div class="ctl-note"><b style="color:var(--red)">Trading is off for this account.</b> Switch it on in the account card at the top to let this bot trade again.</div>
-      <div class="ctl-row"><button class="btn destructive" type="button" data-act="close_all" ${nOpen ? "" : "disabled"}>Close ${nOpen > 1 ? "all " + nOpen + " trades" : nOpen ? "its trade" : "trades"}</button></div></div>`;
+      <div class="ctl-row"><button class="btn destructive" type="button" data-act="close_all" ${nOpen ? "" : "disabled"}>Close ${nOpen > 1 ? "all " + nOpen + " trades" : nOpen ? "its trade" : "trades"}</button></div></div>
+      ${limitsBlock(b)}`;
     return `<div class="ctl"><h3>Controls</h3>
       <div class="ctl-row">
         ${paused ? `<button class="btn" type="button" data-act="resume">Resume</button>` : `<button class="btn warn" type="button" data-act="pause">Pause new trades</button>`}
         <button class="btn destructive" type="button" data-act="close_all" ${nOpen ? "" : "disabled"}>Close ${nOpen > 1 ? "all " + nOpen + " trades" : nOpen ? "its trade" : "trades"}</button>
       </div>
       ${pend.length ? `<div class="pending"><span class="spin"></span>Waiting for the bot: ${esc(pend.map((p) => p.what).join(", "))}</div>` : ""}
-      <div class="ctl-note">${paused ? "Paused: it opens no new trades, but keeps managing open ones (stops, targets and its exit rules)." : "Pausing stops new trades only; open trades keep their stops and targets. It stays paused after an MT5 restart until you resume it."}</div></div>`;
+      <div class="ctl-note">${paused ? "Paused: it opens no new trades, but keeps managing open ones (stops, targets and its exit rules)." : "Pausing stops new trades only; open trades keep their stops and targets. It stays paused after an MT5 restart until you resume it."}</div></div>
+      ${limitsBlock(b)}`;
   }
+  // ---------- trade limits (bot v3.13+) ----------
+  let limDraft = null; // { key, mo, md } while the owner is choosing
+  function limitsBlock(b) {
+    const st = b.settings || {};
+    if (!((st.version || "") >= "3.13")) return `<div><h3>Trade limits</h3><div class="ctl-note">Now: up to ${esc(st.maxOpen ?? 1)} open at once, ${+st.maxPerDay ? esc(st.maxPerDay) + " a day" : "no daily limit"}. Changing these from here needs bot version 3.13, which it gets at its next MT5 restart.</div></div>`;
+    const k = botKey(b), d = limDraft?.key === k ? limDraft : null;
+    const mo = d ? d.mo : +st.maxOpen || 1, md = d ? d.md : +st.maxPerDay || 0;
+    const defMo = +st.maxOpenDef || 1, defMd = +st.maxPerDayDef || 0, custom = +st.maxOpen !== defMo || +st.maxPerDay !== defMd;
+    const changed = mo !== (+st.maxOpen || 1) || md !== (+st.maxPerDay || 0);
+    const opt = (v, cur, txt) => `<option value="${v}" ${v === cur ? "selected" : ""}>${txt}</option>`;
+    const openOpts = Array.from({ length: 20 }, (_, i) => opt(i + 1, mo, i + 1)).join("");
+    const dayVals = [0, ...Array.from({ length: 30 }, (_, i) => i + 1), 40, 50, 75, 100, 150, 200];
+    const dayOpts = dayVals.map((v) => opt(v, md, v ? v : "No limit")).join("");
+    return `<div class="ctl"><h3>Trade limits</h3>
+      <form class="lvl-form" id="limForm" novalidate>
+        <label>Open at once<select id="fMo">${openOpts}</select></label>
+        <label>New trades a day<select id="fMd">${dayOpts}</select></label>
+      </form>
+      <div class="ctl-row">
+        <button class="btn" type="button" data-act="limits" ${changed ? "" : "disabled"}>Save limits</button>
+        <button class="btn" type="button" data-act="limits_reset" ${custom ? "" : "disabled"}>Use bot’s settings (${defMo} / ${defMd || "no limit"})</button>
+      </div>
+      <div class="ctl-note">${custom ? "Set from the dashboard." : "These are the bot’s own settings."} More trades at once means more money at risk at the same time. Limits stay after an MT5 restart.</div></div>`;
+  }
+  document.addEventListener("change", (e) => {
+    if (!e.target.closest("#limForm") || !sheetFor || sheetFor.kind !== "bot") return;
+    limDraft = { key: botKey(sheetFor.ref), mo: +$("fMo").value, md: +$("fMd").value };
+    e.target.blur(); refreshSheet();
+  });
   function tradeControls(o) {
     const b = o.botRef;
     if (holderKey || !b) return "";
@@ -1007,6 +1039,11 @@
       if (act === "pause") sendCmd(ref, "pause", {}, "pause");
       else if (act === "resume") sendCmd(ref, "resume", {}, "resume");
       else if (act === "close_all") armed(btn, "Tap again to close", () => sendCmd(ref, "close_all", {}, "close all trades"));
+      else if (act === "limits") {
+        const mo = +$("fMo").value, md = +$("fMd").value;
+        limDraft = null;
+        sendCmd(ref, "limits", { sl: mo, tp: md }, `limits: ${mo} open, ${md ? md + " a day" : "no daily limit"}`);
+      } else if (act === "limits_reset") { limDraft = null; sendCmd(ref, "limits", { sl: -1, tp: 0 }, "limits back to the bot’s settings"); }
       return;
     }
     const o = ref, b = o.botRef;
@@ -1029,7 +1066,7 @@
   const sheet = $("sheet");
   function openSheet(kind, ref) {
     sheetFor = { kind, ref };
-    arm = null;
+    arm = null; limDraft = null;
     if (kind === "bot") botSheet(ref); else tradeSheet(ref, kind === "open");
     reapplyArmed();
     $("shBody").scrollTop = 0;
@@ -1051,6 +1088,7 @@
     if (!sheet.open || !sheetFor) return;
     if (pressing) { missedRedraw = true; return; }
     const { kind, ref } = sheetFor;
+    if (kind === "bot" && document.activeElement?.closest?.("#limForm")) { missedRedraw = true; return; }
     if (kind === "bot") { const nb = data.bots.find((x) => x.magic == ref.magic && x.login == ref.login && x.server === ref.server); if (nb) botSheet((sheetFor.ref = nb)); }
     else if (kind === "open") {
       const no = openList.find((o) => o.symbol === ref.symbol && o.openTime === ref.openTime && o.botRef?.magic == ref.botRef?.magic);
