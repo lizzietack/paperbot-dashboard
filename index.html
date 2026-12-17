@@ -88,6 +88,7 @@
   @media (prefers-color-scheme: dark) { .segmented .thumb { background: #636366; } }
 
   /* ---------- layout ---------- */
+  main > *, section { min-width: 0; }
   main { max-width: 1180px; margin: 0 auto; padding: 8px max(20px, env(safe-area-inset-left)) calc(40px + env(safe-area-inset-bottom)); display: grid; gap: 28px; }
   .largetitle { font-size: 2.125rem; line-height: 1.1; font-weight: 700; letter-spacing: -.025em; margin: 8px 0 0; }
   .subtitle { color: var(--label-2); font-size: .9375rem; margin-top: 4px; letter-spacing: -.005em; }
@@ -162,6 +163,7 @@
   .chip { display: inline-flex; align-items: center; gap: 6px; font-size: .8125rem; letter-spacing: 0; padding: 3px 9px; border-radius: 999px; background: var(--fill); }
   .actions { display: flex; gap: 4px; flex-wrap: wrap; }
   @media (max-width: 700px) { .opt { display: none; } }
+  @media (max-width: 420px) { .xs-hide { display: none; } }
 
   /* licenses form */
   form.newlic { display: grid; grid-template-columns: 2fr 1fr 1.3fr 1.3fr auto; gap: 10px; padding: 16px 20px; border-bottom: .5px solid var(--sep); align-items: end; }
@@ -169,6 +171,50 @@
   form.newlic .field { font-size: .9375rem; padding: 9px 12px; }
   form.newlic .btn { padding: 9px 16px; }
   @media (max-width: 760px) { form.newlic { grid-template-columns: 1fr 1fr; } form.newlic label:first-child, form.newlic .btn { grid-column: 1 / -1; } }
+
+  /* ---------- phones ---------- */
+  .m-only, .m-sub { display: none; }
+  .btn, .segmented button { white-space: nowrap; }
+  @media (max-width: 600px) {
+    .m-only { display: inline; } .m-sub { display: block; }
+    .navbar { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+    .navbar .status { display: none; }
+    main { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); gap: 24px; }
+    .largetitle { font-size: 1.875rem; }
+    .group-h { flex-wrap: wrap; row-gap: 2px; }
+    .group-h .hint { order: 3; flex-basis: 100%; }
+    .accounts, .bots { grid-template-columns: 1fr; gap: 12px; }
+    .pad { padding: 16px; }
+    .acct .stats { gap: 4px; }
+    .stat .v { font-size: 1rem; }
+    .chart { height: 200px; }
+    .chart-top .big { font-size: 1.5rem; }
+    .chart-top .segmented { width: 100%; }
+    .bot { padding: 14px 16px; }
+    .bot .figs .stat .v { font-size: .9375rem; }
+    th:first-child, td:first-child { padding-left: 16px; } th:last-child, td:last-child { padding-right: 16px; }
+    td { padding-top: 12px; padding-bottom: 12px; }
+    /* licenses become stacked rows instead of a wide table */
+    #licenses thead { display: none; }
+    #licenses tr { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; row-gap: 4px; padding: 14px 16px; border-top: .5px solid var(--sep); }
+    #licenses tr:first-child { border-top: 0; }
+    #licenses td { border: 0; padding: 0; white-space: normal; }
+    #licenses td.opt { display: none; }
+    #licenses td:nth-child(1) { font-weight: 600; }
+    #licenses td:nth-child(3) { grid-column: 1 / -1; grid-row: 2; color: var(--label-2); font-size: .875rem; }
+    #licenses td:nth-child(7) { grid-column: 2; grid-row: 1; }
+    #licenses td:last-child { grid-column: 1 / -1; margin: 4px -6px 0; }
+    #licenses td.empty { padding: 6px 0; }
+    form.newlic { padding: 16px; }
+  }
+  /* touch screens: bigger targets, and 16px+ text in fields so iOS doesn't zoom in */
+  @media (pointer: coarse) {
+    .btn { min-height: 40px; }
+    .btn.icon { width: 40px; height: 40px; }
+    .segmented button { padding: 8px 14px; }
+    .field, select.compact, form.newlic .field { font-size: 1rem; }
+    select.compact { padding-top: 8px; padding-bottom: 8px; }
+  }
 
   /* sign in */
   .login { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
@@ -233,7 +279,7 @@
   <main>
     <div>
       <h1 class="largetitle" id="greeting">Overview</h1>
-      <div class="subtitle" id="who"></div>
+      <div class="subtitle"><span id="who"></span><span class="m-only" id="updatedSub"></span></div>
     </div>
 
     <section aria-labelledby="h-acc">
@@ -314,7 +360,7 @@
   const stateText = (b) => stale(b.updated_at) ? "No report " + ago(b.updated_at) : (b.state || "–").replace(/^./, (c) => c.toUpperCase());
   const modeBadge = (m) => m === "live" ? '<span class="badge real">Real</span>' : `<span class="badge">${esc(m || "?")}</span>`;
   const table = (el, head, rows, emptyText) => {
-    el.innerHTML = rows.length ? `<thead><tr>${head.map(([h, n, o]) => `<th class="${n ? "num " : ""}${o ? "opt" : ""}">${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody>`
+    el.innerHTML = rows.length ? `<thead><tr>${head.map(([h, n, o]) => `<th class="${n ? "num " : ""}${o === 2 ? "xs-hide" : o ? "opt" : ""}">${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody>`
       : `<tbody><tr><td class="empty">${emptyText}</td></tr></tbody>`;
   };
 
@@ -343,8 +389,10 @@
       data = holderKey ? await loadHolder() : await loadAdmin();
       render();
       $("updated").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      $("updatedSub").textContent = " · " + $("updated").textContent.toLowerCase();
     } catch (e) {
       $("updated").textContent = "Couldn’t load: " + (e.message || e);
+      $("updatedSub").textContent = " · " + $("updated").textContent;
     } finally { btn.disabled = false; }
   }
 
@@ -403,9 +451,9 @@
     }).join("") : `<div class="card pad muted">No bots yet.</div>`;
 
     const open = bots.flatMap((b) => (b.open || []).map((o) => ({ ...o, bot: b.label, login: b.login })));
-    table($("open"), [["Symbol"], ["Bot", 0, 1], ["Lots", 1], ["Opened", 0, 1], ["Entry", 1, 1], ["Now", 1], ["Stop", 1, 1], ["Target", 1, 1], ["P/L", 1]],
-      open.map((o) => `<tr><td><span class="side ${o.side === "sell" ? "sell" : "buy"}">${esc(o.side)}</span> ${esc(o.symbol)}</td><td class="opt">${esc(o.bot)}</td><td class="num">${esc(o.lots)}</td><td class="opt">${when(o.openTime * 1000)}</td>
-        <td class="num opt">${esc(o.openPrice)}</td><td class="num">${esc(o.price)}</td><td class="num opt">${+o.sl ? esc(o.sl) : "–"}</td><td class="num opt">${+o.tp ? esc(o.tp) : "–"}</td><td class="num">${signed(o.pl)}</td></tr>`),
+    table($("open"), [["Symbol"], ["Bot", 0, 1], ["Lots", 1, 1], ["Opened", 0, 1], ["Entry", 1, 1], ["Now", 1, 2], ["Stop", 1, 1], ["Target", 1, 1], ["P/L", 1]],
+      open.map((o) => `<tr><td><span class="side ${o.side === "sell" ? "sell" : "buy"}">${esc(o.side)}</span> ${esc(o.symbol)}<span class="sub m-sub">${esc(o.lots)} lots · ${esc(o.bot)}</span></td><td class="opt">${esc(o.bot)}</td><td class="num opt">${esc(o.lots)}</td><td class="opt">${when(o.openTime * 1000)}</td>
+        <td class="num opt">${esc(o.openPrice)}</td><td class="num xs-hide">${esc(o.price)}</td><td class="num opt">${+o.sl ? esc(o.sl) : "–"}</td><td class="num opt">${+o.tp ? esc(o.tp) : "–"}</td><td class="num">${signed(o.pl)}</td></tr>`),
       "No open trades right now.");
 
     const cs = $("closedBot"), keepBot = cs.value;
@@ -422,7 +470,7 @@
     const rows = trades.filter((t) => !f || f === (t.license_id ?? "") + "|" + acctId(t) + "|" + t.magic || (!t.license_id && f.endsWith("|" + acctId(t) + "|" + t.magic))).slice(0, 100);
     table($("closed"), [["Trade"], ["Closed", 0, 1], ["Lots", 1, 1], ["Entry", 1, 1], ["Exit", 1, 1], ["Reason", 0, 1], ["P/L", 1]],
       rows.map((t) => `<tr><td><span class="side ${t.side === "sell" ? "sell" : "buy"}">${esc(t.side)}</span> ${esc(t.symbol)}<span class="sub">${esc(label(t))}</span></td><td class="opt">${when(t.close_time)}</td><td class="num opt">${esc(t.lots)}</td>
-        <td class="num opt">${esc(t.open_price)}</td><td class="num opt">${esc(t.close_price)}</td><td class="opt muted">${esc(t.exit)}</td><td class="num">${signed(t.pl)}<span class="sub">${when(t.close_time)}</span></td></tr>`),
+        <td class="num opt">${esc(t.open_price)}</td><td class="num opt">${esc(t.close_price)}</td><td class="opt muted">${esc(t.exit)}</td><td class="num">${signed(t.pl)}<span class="sub m-sub">${when(t.close_time)}</span></td></tr>`),
       "No closed trades yet.");
   }
 
@@ -459,7 +507,11 @@
     const ticks = []; for (let v = lo; v <= hi + step / 2; v += step) ticks.push(v);
     const grid = `<g class="grid">${ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/>`).join("")}</g>` +
       ticks.map((v) => `<text class="axis" x="${W - R + 8}" y="${y(v) + 4}">${Math.round(v).toLocaleString()}</text>`).join("");
-    const xt = [t0, (t0 + t1) / 2, t1].map((t, i) => `<text class="axis" x="${x(t)}" y="${H - 6}" text-anchor="${["start", "middle", "end"][i]}">${when(t)}</text>`).join("");
+    // narrow screens: shorter labels, and no middle label, so they never overlap
+    const narrow = W < 520, sameDay = new Date(t0).toDateString() === new Date(t1).toDateString();
+    const lab = (t) => !narrow ? when(t) : sameDay ? new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    const xts = narrow ? [[t0, "start"], [t1, "end"]] : [[t0, "start"], [(t0 + t1) / 2, "middle"], [t1, "end"]];
+    const xt = xts.map(([t, a]) => `<text class="axis" x="${x(t)}" y="${H - 6}" text-anchor="${a}">${lab(t)}</text>`).join("");
     const d = pts.map((p, i) => (i ? "L" : "M") + x(p.t).toFixed(1) + " " + y(p.v).toFixed(1)).join(" ");
     const area = d + ` L${x(t1).toFixed(1)} ${H - B} L${x(t0).toFixed(1)} ${H - B} Z`;
     svg.innerHTML = `<defs><linearGradient id="eqFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--blue)" stop-opacity=".22"/><stop offset="1" stop-color="var(--blue)" stop-opacity="0"/></linearGradient></defs>`
