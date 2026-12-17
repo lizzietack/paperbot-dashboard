@@ -172,6 +172,35 @@
   form.newlic .btn { padding: 9px 16px; }
   @media (max-width: 760px) { form.newlic { grid-template-columns: 1fr 1fr; } form.newlic label:first-child, form.newlic .btn { grid-column: 1 / -1; } }
 
+  /* live indicator */
+  .live { display: inline-flex; align-items: center; gap: 6px; font-size: .75rem; font-weight: 600; letter-spacing: .02em; color: var(--label-2);
+    padding: 4px 10px; border-radius: 999px; background: var(--fill); white-space: nowrap; }
+  .live .dot { width: 7px; height: 7px; }
+  .live.on { color: var(--green); }
+  .live.on .dot { background: var(--green-dot); animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--green-dot) 45%, transparent); } 50% { box-shadow: 0 0 0 5px transparent; } }
+
+  /* activity feed */
+  .feed { list-style: none; margin: 0; padding: 4px 0; }
+  .ev { display: grid; grid-template-columns: 32px 1fr auto; gap: 12px; align-items: start; padding: 10px 20px; }
+  .ev + .ev { border-top: .5px solid var(--sep); }
+  .ev .ic { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; font-weight: 700; line-height: 1; }
+  .ev .ic.buy { background: color-mix(in srgb, var(--green-dot) 18%, transparent); color: var(--green); }
+  .ev .ic.sell { background: color-mix(in srgb, var(--red-dot) 16%, transparent); color: var(--red); }
+  .ev .ic.close { background: color-mix(in srgb, var(--blue) 15%, transparent); color: var(--blue); }
+  .ev .ic.blocked, .ev .ic.warn { background: color-mix(in srgb, var(--orange-dot) 18%, transparent); color: var(--orange); }
+  .ev .ic.info { background: var(--fill); color: var(--label-2); }
+  .ev .t1 { font-weight: 600; font-size: .9375rem; letter-spacing: -.01em; line-height: 1.3; }
+  .ev .t1 .sym { font-weight: 500; color: var(--label-2); }
+  .ev .t2 { font-size: .875rem; color: var(--label-2); letter-spacing: 0; line-height: 1.35; margin-top: 1px; overflow-wrap: anywhere; }
+  .ev .when { font-size: .75rem; color: var(--label-2); letter-spacing: 0; white-space: nowrap; text-align: right; padding-top: 2px; }
+  .ev.new { animation: evIn .55s var(--spring) both; }
+  .ev.new .ic { animation: evPop .6s var(--spring) both; }
+  @keyframes evIn { from { opacity: 0; transform: translateY(-10px); background: color-mix(in srgb, var(--blue) 10%, transparent); } }
+  @keyframes evPop { from { transform: scale(.6); } }
+  .feed-foot { display: flex; justify-content: center; padding: 6px 0 12px; }
+  .feed-empty { padding: 22px 20px; color: var(--label-2); font-size: .9375rem; }
+
   /* ---------- phones ---------- */
   .m-only, .m-sub { display: none; }
   .btn, .segmented button { white-space: nowrap; }
@@ -179,6 +208,7 @@
     .m-only { display: inline; } .m-sub { display: block; }
     .navbar { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
     .navbar .status { display: none; }
+    .ev { padding: 10px 16px; gap: 10px; }
     main { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); gap: 24px; }
     .largetitle { font-size: 1.875rem; }
     .group-h { flex-wrap: wrap; row-gap: 2px; }
@@ -272,6 +302,7 @@
   <header class="navbar" id="navbar">
     <div class="brand"><span class="appicon"><svg><use href="#i-chart"/></svg></span>PaperBot</div>
     <span class="spacer"></span>
+    <span class="live" id="live" title="Connecting…"><span class="dot"></span><span id="liveText">Connecting</span></span>
     <span class="status" id="updated" aria-live="polite"></span>
     <button id="refresh" class="btn icon" aria-label="Refresh now" title="Refresh now"><svg><use href="#i-refresh"/></svg></button>
     <button id="signout" class="btn hidden">Sign Out</button>
@@ -283,8 +314,18 @@
     </div>
 
     <section aria-labelledby="h-acc">
-      <div class="group-h"><h2 id="h-acc">Accounts</h2><span class="hint">live while MT5 runs · refreshes every 30 s</span></div>
+      <div class="group-h"><h2 id="h-acc">Accounts</h2><span class="hint">live while MT5 runs</span></div>
       <div class="accounts" id="accounts"></div>
+    </section>
+
+    <section aria-labelledby="h-act">
+      <div class="group-h"><h2 id="h-act">Live Activity</h2><span class="hint" id="actHint">trades and blocked signals, as they happen</span><span class="spacer"></span>
+        <div class="segmented" id="actFilter" role="group" aria-label="Activity filter">
+          <span class="thumb"></span>
+          <button type="button" data-f="all" aria-pressed="true">All</button>
+          <button type="button" data-f="trades" aria-pressed="false">Trades</button>
+        </div></div>
+      <div class="card"><ul class="feed" id="feed" aria-live="polite"></ul><div class="feed-foot hidden" id="feedFoot"><button class="btn" id="feedMore" type="button">Show More</button></div></div>
     </section>
 
     <section aria-labelledby="h-eq">
@@ -345,6 +386,7 @@
   const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.publishableKey);
   const holderKey = new URLSearchParams(location.hash.slice(1)).get("key"); // fragment: never sent to a server
   let data = null, timer = null, rangeDays = 30, firstRender = true;
+  let actFilter = "all", feedLimit = 30, seenEvents = new Set(), liveChannel = null, renderTimer = null, refreshTimer = null;
 
   // ---------- helpers ----------
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -367,21 +409,22 @@
   // ---------- loading ----------
   async function loadAdmin() {
     const since = new Date(Date.now() - 30 * 86400e3).toISOString();
-    const [lic, accts, bots, trades, eq] = await Promise.all([
+    const [lic, accts, bots, trades, eq, evs] = await Promise.all([
       sb.from("licenses").select("*").order("created_at", { ascending: false }),
       sb.from("license_accounts").select("*"),
       sb.from("bots").select("*").order("magic"),
       sb.from("trades").select("*").order("close_time", { ascending: false }).limit(1000),
       sb.from("equity_snapshots").select("*").gte("ts", since).order("ts").limit(20000),
+      sb.from("bot_events").select("*").order("ts", { ascending: false }).order("id", { ascending: false }).limit(200),
     ]);
     for (const r of [lic, accts, bots, trades, eq]) if (r.error) throw r.error;
-    return { licenses: lic.data, accounts: accts.data, bots: bots.data, trades: trades.data, equity: eq.data };
+    return { licenses: lic.data, accounts: accts.data, bots: bots.data, trades: trades.data, equity: eq.data, events: evs.error ? [] : evs.data };
   }
   async function loadHolder() {
     const r = await fetch(fnUrl("bot-view"), { method: "POST", headers: { "Content-Type": "application/json", apikey: cfg.publishableKey }, body: JSON.stringify({ key: holderKey }) });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || "could not load");
-    return { licenses: null, holder: j.license, accounts: j.accounts, bots: j.bots, trades: j.trades, equity: j.equity };
+    return { licenses: null, holder: j.license, accounts: j.accounts, bots: j.bots, trades: j.trades, equity: j.equity, events: j.events || [] };
   }
   async function refresh() {
     const btn = $("refresh"); btn.disabled = true;
@@ -461,7 +504,56 @@
     if ([...cs.options].some((o) => o.value === keepBot)) cs.value = keepBot;
     renderClosed();
 
+    renderFeed();
     if (licenses) renderLicenses();
+  }
+
+  // ---------- live activity ----------
+  const evIcon = { buy: "↑", sell: "↓", close: "✓", blocked: "⊘", warn: "!", info: "i" };
+  const evAgo = (t) => { const s = Math.max(0, (Date.now() - new Date(t)) / 1000); return s < 45 ? Math.round(s) + " s ago" : s < 3600 ? Math.round(s / 60) + " min ago" : new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); };
+  const evKey = (e) => e.id ?? [e.login, e.server, e.magic, e.ts, e.text].join("|");
+  function renderFeed() {
+    const evs = (data.events || []).filter((e) => actFilter === "all" || ["buy", "sell", "close"].includes(e.kind));
+    const botName = (e) => data.bots.find((b) => b.magic == e.magic && b.login == e.login && b.server === e.server)?.label || "#" + e.magic;
+    const first = seenEvents.size === 0;
+    $("feed").innerHTML = evs.length ? evs.slice(0, feedLimit).map((e) => {
+      const k = evKey(e), isNew = !first && !seenEvents.has(k); seenEvents.add(k);
+      return `<li class="ev${isNew ? " new" : ""}"><span class="ic ${esc(e.kind)}" aria-hidden="true">${evIcon[e.kind] || "i"}</span>
+        <div style="min-width:0"><div class="t1">${esc(botName(e))}${e.symbol ? ` <span class="sym">· ${esc(e.symbol)}</span>` : ""}</div><div class="t2">${esc(e.text)}</div></div>
+        <time class="when tnum" datetime="${esc(e.ts)}" title="${esc(new Date(e.ts).toLocaleString())}">${evAgo(e.ts)}</time></li>`;
+    }).join("") : `<li class="feed-empty">${(data.events || []).length ? "No trades yet in the recent activity." : "Nothing yet. Bots on v3.11 or later report trades and blocked signals here the moment they happen."}</li>`;
+    for (const e of data.events || []) seenEvents.add(evKey(e));
+    $("feedFoot").classList.toggle("hidden", evs.length <= feedLimit);
+    placeSeg("actFilter", (b) => b.dataset.f === actFilter);
+  }
+  setInterval(() => document.querySelectorAll("#feed time").forEach((t) => (t.textContent = evAgo(t.getAttribute("datetime")))), 5000);
+  $("actFilter").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b || !data) return; actFilter = b.dataset.f; renderFeed(); });
+  $("feedMore").addEventListener("click", () => { feedLimit += 50; renderFeed(); });
+
+  // Realtime (signed-in owner): new events and bot changes are pushed by Supabase the moment they're stored.
+  const scheduleRender = () => { clearTimeout(renderTimer); renderTimer = setTimeout(() => data && render(), 300); };
+  const scheduleRefresh = () => { clearTimeout(refreshTimer); refreshTimer = setTimeout(refresh, 1500); };
+  function setLive(on, text) { $("live").classList.toggle("on", on); $("liveText").textContent = text; $("live").title = on ? "Updates arrive the moment a bot reports" : text; }
+  function goLive() {
+    if (liveChannel) sb.removeChannel(liveChannel);
+    liveChannel = sb.channel("pb-live")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "bot_events" }, ({ new: e }) => {
+        if (!data) return;
+        data.events = [e, ...(data.events || []).filter((x) => x.id !== e.id)].slice(0, 500);
+        scheduleRender();
+        if (e.kind === "close" || e.kind === "buy" || e.kind === "sell") scheduleRefresh(); // pull the new trade and equity
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "bots" }, ({ new: b }) => {
+        if (!data || !b?.magic) return;
+        const i = data.bots.findIndex((x) => x.license_id === b.license_id && x.login == b.login && x.server === b.server && x.magic == b.magic);
+        if (i >= 0) data.bots[i] = b; else data.bots.push(b);
+        scheduleRender();
+      })
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") setLive(true, "Live");
+        else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") setLive(false, "Reconnecting");
+        else if (status === "CLOSED") setLive(false, "Offline");
+      });
   }
 
   function renderClosed() {
@@ -475,11 +567,12 @@
   }
 
   // segmented range control
-  function placeThumb() {
-    const seg = $("eqRange"), btns = [...seg.querySelectorAll("button")], i = btns.findIndex((b) => +b.dataset.r === rangeDays);
+  function placeSeg(id, isOn) {
+    const seg = $(id), btns = [...seg.querySelectorAll("button")], i = Math.max(0, btns.findIndex(isOn));
     const th = seg.querySelector(".thumb"); th.style.width = btns[i].offsetWidth + "px"; th.style.transform = `translateX(${btns[i].offsetLeft - 2}px)`;
     btns.forEach((b, j) => b.setAttribute("aria-pressed", String(j === i)));
   }
+  const placeThumb = () => placeSeg("eqRange", (b) => +b.dataset.r === rangeDays);
   $("eqRange").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; rangeDays = +b.dataset.r; placeThumb(); data && drawEquity(); });
 
   function drawEquity() {
@@ -610,6 +703,7 @@
     $("greeting").textContent = h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
     if (holderKey) {
       $("who").textContent = "Read-only view";
+      setLive(true, "Every 10 s"); $("live").title = "This view checks for new activity every 10 seconds";
     } else {
       const { data: u } = await sb.auth.getUser();
       $("who").textContent = u.user?.email || "";
@@ -618,7 +712,9 @@
     }
     await refresh();
     if (data?.holder) $("who").textContent = "Read-only view · " + data.holder.holder;
-    clearInterval(timer); timer = setInterval(refresh, 30000);
+    if (!holderKey) goLive();
+    // realtime carries the live changes; a slower full refresh keeps charts and totals in step
+    clearInterval(timer); timer = setInterval(refresh, holderKey ? 10000 : 60000);
   }
 
   (async () => {
