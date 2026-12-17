@@ -285,6 +285,16 @@
   .spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--label-3); border-top-color: var(--blue); animation: spin .8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
+  /* quick controls on bot cards and the Bots header */
+  .bot .foot-row { display: flex; align-items: center; gap: 10px; }
+  .bot .foot-row .more { flex: 1; min-width: 0; }
+  .qbtn { padding: 6px 14px; font-size: .875rem; font-weight: 600; background: var(--fill); }
+  .qbtn.pause { color: var(--orange); } .qbtn.resume { color: var(--green); }
+  .qbtn.armed { background: var(--orange-dot); color: #fff; }
+  .qbtn .spin { display: inline-block; vertical-align: -1px; margin-right: 4px; }
+  .group-h .spacer { flex: 1; }
+  .group-h .qbtns { display: flex; gap: 6px; align-self: center; }
+
   /* toast */
   .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 1000;
     background: var(--material); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
@@ -453,7 +463,7 @@
     </section>
 
     <section aria-labelledby="h-bots">
-      <div class="group-h"><h2 id="h-bots">Bots</h2><span class="hint" id="botsHint"></span></div>
+      <div class="group-h"><h2 id="h-bots">Bots</h2><span class="hint" id="botsHint"></span><span class="spacer"></span><div class="qbtns" id="botsCtl"></div></div>
       <div class="bots" id="bots"></div>
     </section>
 
@@ -606,9 +616,10 @@
           <div class="stat"><div class="k">Closed P/L</div><div class="v tnum">${signed(t.pl)}</div></div>
           <div class="stat"><div class="k">Open P/L</div><div class="v tnum">${signed(t.openPl)}</div></div>
         </div>
-        <div class="more">${(b.open || []).length ? (b.open.length + " open trade" + (b.open.length > 1 ? "s" : "") + " · ") : ""}Settings, rules and history ›</div>
+        <div class="foot-row"><div class="more">${(b.open || []).length ? (b.open.length + " open trade" + (b.open.length > 1 ? "s" : "") + " · ") : ""}Details ›</div>${quickBtn(b, i)}</div>
       </article>`;
     }).join("") : `<div class="card pad muted">No bots yet.</div>`;
+    renderBotsCtl();
 
     const open = openList = bots.flatMap((b) => (b.open || []).map((o) => ({ ...o, bot: b.label, login: b.login, botRef: b })));
     table($("open"), [["Symbol"], ["Bot", 0, 1], ["Lots", 1, 1], ["Opened", 0, 1], ["Entry", 1, 1], ["Now", 1, 2], ["Stop", 1, 1], ["Target", 1, 1], ["P/L", 1]],
@@ -669,7 +680,7 @@
         scheduleRender();
       })
       .subscribe((status) => {
-        if (status === "SUBSCRIBED") setLive(true, "Live");
+        if (status === "SUBSCRIBED") setLive(true, "Live data");
         else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") setLive(false, "Reconnecting");
         else if (status === "CLOSED") setLive(false, "Offline");
       });
@@ -791,22 +802,39 @@
     const t = document.createElement("div"); t.className = "toast"; t.innerHTML = html; $("toasts").append(t);
     setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 260); }, ms);
   }
-  async function sendCmd(b, cmd, extra = {}, what = cmd) {
+  const groups = new Map(); // group id -> { what, total, ok, bad: [] } for "Pause all" / "Resume all"
+  async function sendCmd(b, cmd, extra = {}, what = cmd, group = null) {
     const { data: row, error } = await sb.from("bot_commands")
       .insert({ license_id: b.license_id, login: b.login, server: b.server, magic: b.magic, cmd, ticket: 0, sl: 0, tp: 0, ...extra })
       .select("id").single();
-    if (error) { toast(`<span class="bad">✕</span> Couldn’t send: ${esc(error.message)}`); return; }
-    pendingCmds.set(row.id, { what, key: botKey(b), at: Date.now() });
-    toast(`<span class="spin"></span> Sent to ${esc(b.label)}: ${esc(what)}`, 2500);
-    refreshSheet();
+    if (error) { toast(`<span class="bad">✕</span> Couldn’t send to ${esc(b.label)}: ${esc(error.message)}`); if (group) groupDone(group, b, false, "not sent"); return; }
+    pendingCmds.set(row.id, { what, key: botKey(b), at: Date.now(), group });
+    if (!group) toast(`<span class="spin"></span> Sent to ${esc(b.label)}: ${esc(what)}`, 2500);
+    if (data) render();
     // the bot normally answers within ~10 s; say so if it doesn't
-    setTimeout(() => { if (pendingCmds.has(row.id)) { toast(`Still waiting for ${esc(b.label)}. It answers on its next check, at most a minute.`, 5000); } }, 25000);
+    if (!group) setTimeout(() => { if (pendingCmds.has(row.id)) { toast(`Still waiting for ${esc(b.label)}. It answers on its next check, at most a minute.`, 5000); } }, 25000);
+  }
+  function sendAll(bots, cmd, what) {
+    if (!bots.length) return;
+    const g = Math.random().toString(36).slice(2);
+    groups.set(g, { what, total: bots.length, ok: 0, bad: [] });
+    toast(`<span class="spin"></span> Sending “${esc(what)}” to ${bots.length} bots`, 2500);
+    bots.forEach((b) => sendCmd(b, cmd, {}, what, g));
+  }
+  function groupDone(g, b, ok, why) {
+    const G = groups.get(g); if (!G) return;
+    if (ok) G.ok++; else G.bad.push(`${b?.label || "a bot"} (${why})`);
+    if (G.ok + G.bad.length < G.total) return;
+    groups.delete(g);
+    toast(G.bad.length ? `<span class="bad">✕</span> ${G.ok} of ${G.total} done. Not done: ${esc(G.bad.join(", "))}`
+      : `<span class="ok">✓</span> All ${G.total} bots: ${esc(G.what)} done`, G.bad.length ? 8000 : 5000);
   }
   function onCmdUpdate(c) {
     const p = pendingCmds.get(c.id);
     if (!p || !["done", "failed", "expired"].includes(c.status)) return;
     pendingCmds.delete(c.id);
     const b = data?.bots.find((x) => botKey(x) === p.key);
+    if (p.group) { groupDone(p.group, b, c.status === "done", c.result || c.status); scheduleRefresh(); return; }
     toast(c.status === "done" ? `<span class="ok">✓</span> ${esc(b?.label || "Bot")}: ${esc(c.result || p.what)}`
       : `<span class="bad">✕</span> ${esc(b?.label || "Bot")}: ${esc(c.result || c.status)}`, 5000);
     scheduleRefresh();
@@ -831,12 +859,38 @@
     setTimeout(() => { if (arm && Date.now() >= arm.until) { arm = null; reapplyArmed(); } }, 6050);
   }
   function reapplyArmed() {
-    for (const b of document.querySelectorAll("#shBody [data-act]")) {
+    for (const b of document.querySelectorAll("#shBody [data-act], #botsCtl [data-act]")) {
       if (!b.dataset.label) b.dataset.label = b.textContent;
       const on = !!arm && arm.act === b.dataset.act && Date.now() < arm.until;
       b.classList.toggle("armed", on); b.textContent = on ? arm.label : b.dataset.label;
     }
   }
+  const isPaused = (b) => /paused from the dashboard/.test(b.state || "");
+  function quickBtn(b, i) {
+    if (!canControl(b) || /^switched off/.test(b.state || "")) return "";
+    const waiting = pendingFor(b).length ? '<span class="spin"></span>' : "";
+    return isPaused(b) ? `<button class="btn qbtn resume" type="button" data-q="resume" data-i="${i}" aria-label="Resume ${esc(b.label)}">${waiting}Resume</button>`
+      : `<button class="btn qbtn pause" type="button" data-q="pause" data-i="${i}" aria-label="Pause new trades on ${esc(b.label)}">${waiting}Pause</button>`;
+  }
+  function renderBotsCtl() {
+    const el = $("botsCtl"); if (!el) return;
+    const ctl = (data?.bots || []).filter((b) => canControl(b) && !/^switched off/.test(b.state || ""));
+    const nRun = ctl.filter((b) => !isPaused(b)).length, nPaused = ctl.length - nRun;
+    el.innerHTML = (nPaused ? `<button class="btn qbtn resume" type="button" data-q="resume_all">Resume ${nPaused === ctl.length ? "all" : nPaused}</button>` : "")
+      + (nRun ? `<button class="btn qbtn pause" type="button" data-q="pause_all" data-act="pause_all">Pause all</button>` : "");
+    reapplyArmed();
+  }
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-q]"); if (!btn || !data || holderKey) return;
+    e.stopPropagation();
+    const q = btn.dataset.q, ctl = data.bots.filter((b) => canControl(b) && !/^switched off/.test(b.state || ""));
+    if (q === "pause" || q === "resume") { const b = data.bots[+btn.dataset.i]; if (b) sendCmd(b, q, {}, q); }
+    else if (q === "resume_all") sendAll(ctl.filter(isPaused), "resume", "resume");
+    else if (q === "pause_all") {
+      const run = ctl.filter((b) => !isPaused(b));
+      armed(btn, `Tap again: pause ${run.length}`, () => sendAll(run, "pause", "pause"));
+    }
+  }, true);
   function botControls(b) {
     if (holderKey) return "";
     if (!canControl(b)) return `<div><h3>Controls</h3><div class="ctl-note">${stale(b.updated_at) ? "This bot isn’t reporting right now, so it can’t take commands." : "Controls need bot version 3.12 or later. This bot gets them at its next MT5 restart."}</div></div>`;
@@ -948,7 +1002,7 @@
     else openSheet("bot", data.bots[+r.dataset.bot]);
     return true;
   };
-  document.addEventListener("click", (e) => { if (!e.target.closest("a,select,input,label")) pick(e.target); });
+  document.addEventListener("click", (e) => { if (!e.target.closest("a,select,input,label,[data-q]")) pick(e.target); });
   document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-open],[data-closed],[data-bot]")) { e.preventDefault(); pick(e.target); } });
   // drag the sheet down to dismiss (phones)
   (() => {
