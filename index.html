@@ -812,6 +812,8 @@
       <div><h3>Settings</h3>${kv([
         ["Risk per trade", s.fixedLots ? esc(s.fixedLots) + " lots fixed" : s.riskPct ? esc(s.riskPct) + "% of balance" : "–"],
         ["Max open trades", esc(s.maxOpen ?? "–")], ["Max trades a day", s.maxPerDay ? esc(s.maxPerDay) : "no limit"],
+        s.sizedFor ? ["Sized for", fmt(s.sizedFor) + " " + esc(cur) + " put in"] : null,
+        s.smallAcct ? ["Small account", `up to ${esc(s.smallMaxPct)}% per trade at the smallest lot`] : null,
         s.stopMoney ? ["Stop per trade", fmt(s.stopMoney) + " " + esc(cur)] : null,
         s.closeAtProfit ? ["Close all at profit", fmt(s.closeAtProfit) + " " + esc(cur)] : null])}</div>
       <div><h3>Switch-off rules</h3>${kv([
