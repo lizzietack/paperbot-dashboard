@@ -201,6 +201,61 @@
   .feed-foot { display: flex; justify-content: center; padding: 6px 0 12px; }
   .feed-empty { padding: 22px 20px; color: var(--label-2); font-size: .9375rem; }
 
+  /* tappable rows and cards */
+  tr.tap, .bot.tap { cursor: pointer; }
+  tr.tap:focus-visible, .bot.tap:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+  tr.tap td:last-child { position: relative; padding-right: 26px; }
+  tr.tap td:last-child::after { content: ""; position: absolute; right: 12px; top: 50%; width: 7px; height: 7px; margin-top: -4px;
+    border-right: 2px solid var(--label-3); border-top: 2px solid var(--label-3); transform: rotate(45deg); }
+  .bot.tap { transition: transform .25s var(--spring), box-shadow .25s ease; }
+  .bot.tap:active { transform: scale(.985); }
+  .bot .more { font-size: .8125rem; color: var(--blue); font-weight: 500; letter-spacing: 0; }
+
+  /* detail sheet */
+  dialog.sheet { border: 0; padding: 0; background: var(--card); color: var(--label); border-radius: var(--r-lg); width: min(560px, calc(100vw - 32px));
+    max-height: min(86vh, 860px); overflow: hidden; box-shadow: 0 24px 80px rgba(0,0,0,.28); }
+  dialog.sheet[open] { display: flex; flex-direction: column; animation: sheetIn .42s var(--spring) both; }
+  dialog.sheet.closing { animation: sheetOut .22s ease-in both; }
+  dialog.sheet::backdrop { background: rgba(0,0,0,.32); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); animation: fadeIn .3s ease both; }
+  dialog.sheet.closing::backdrop { animation: fadeOut .22s ease-in both; }
+  @keyframes sheetIn { from { opacity: 0; transform: translateY(24px) scale(.97); } }
+  @keyframes sheetOut { to { opacity: 0; transform: translateY(16px) scale(.98); } }
+  @keyframes fadeIn { from { opacity: 0; } } @keyframes fadeOut { to { opacity: 0; } }
+  .sheet .grab { display: none; }
+  .sheet .sh-head { display: flex; align-items: flex-start; gap: 12px; padding: 18px 20px 12px; border-bottom: .5px solid var(--sep); touch-action: none; }
+  .sheet .sh-title { font-size: 1.25rem; font-weight: 700; letter-spacing: -.025em; line-height: 1.2; }
+  .sheet .sh-sub { font-size: .875rem; color: var(--label-2); letter-spacing: 0; margin-top: 3px; }
+  .sheet .sh-body { overflow-y: auto; padding: 16px 20px 22px; display: grid; gap: 18px; overscroll-behavior: contain; }
+  .sheet .big { font-size: 2.25rem; font-weight: 700; letter-spacing: -.035em; line-height: 1.05; }
+  .sheet .big-k { font-size: .8125rem; color: var(--label-2); letter-spacing: 0; margin-top: 4px; }
+  .sheet h3 { margin: 0 0 6px; font-size: .8125rem; font-weight: 600; color: var(--label-2); text-transform: uppercase; letter-spacing: .04em; }
+  .kv { display: grid; grid-template-columns: 1fr auto; background: var(--bg); border-radius: var(--r-md); overflow: hidden; }
+  .kv > div { padding: 10px 14px; font-size: .9375rem; letter-spacing: -.01em; }
+  .kv > div:nth-child(odd) { color: var(--label-2); }
+  .kv > div:nth-child(even) { text-align: right; font-variant-numeric: tabular-nums; font-weight: 500; }
+  .kv > div:nth-child(n+3) { border-top: .5px solid var(--sep); }
+  .kv .note { grid-column: 1 / -1; color: var(--label-2) !important; font-size: .8125rem; text-align: left !important; font-weight: 400 !important; }
+  .ladder { position: relative; height: 96px; margin: 0 6px; }
+  .ladder .rail { position: absolute; left: 0; right: 0; top: 45px; height: 4px; border-radius: 2px; background: var(--fill-2); }
+  .ladder .zone { position: absolute; top: 45px; height: 4px; border-radius: 2px; }
+  .ladder .zone.loss { background: var(--red-dot); opacity: .55; } .ladder .zone.win { background: var(--green-dot); opacity: .55; }
+  .ladder .mk { position: absolute; top: 0; bottom: 0; width: 0; }
+  .ladder .mk .pin { left: -7px; }
+  .ladder .mk .pin { position: absolute; top: 40px; width: 14px; height: 14px; border-radius: 50%; background: var(--card); border: 3px solid currentColor; }
+  .ladder .mk .lb { position: absolute; white-space: nowrap; font-size: .75rem; letter-spacing: 0; line-height: 1.2; text-align: center; color: var(--label); }
+  .ladder .mk .lb b { display: block; font-weight: 600; font-size: .6875rem; text-transform: uppercase; letter-spacing: .03em; color: var(--label-2); }
+  .ladder .mk.up .lb { bottom: 58px; } .ladder .mk.down .lb { top: 58px; }
+  .ladder .mk.sl { color: var(--red); } .ladder .mk.tp { color: var(--green); } .ladder .mk.en { color: var(--label-2); } .ladder .mk.px { color: var(--blue); }
+  .ladder .mk.edgeL .lb { left: -8px; text-align: left; } .ladder .mk.edgeR .lb { right: -8px; text-align: right; }
+  .ladder .mk:not(.edgeL):not(.edgeR) .lb { transform: translateX(-50%); left: 0; }
+  .mini { width: 100%; border-collapse: collapse; font-size: .875rem; }
+  .mini td { padding: 9px 4px; border-top: .5px solid var(--sep); letter-spacing: -.005em; }
+  .mini tr:first-child td { border-top: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: .8125rem; padding: 4px 10px; border-radius: 999px; background: var(--fill); letter-spacing: 0; }
+
+  @media (prefers-reduced-motion: reduce) { dialog.sheet[open], dialog.sheet.closing, dialog.sheet::backdrop { animation-duration: .01s !important; } }
+
   /* ---------- phones ---------- */
   .m-only, .m-sub { display: none; }
   .btn, .segmented button { white-space: nowrap; }
@@ -209,6 +264,15 @@
     .navbar { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
     .navbar .status { display: none; }
     .ev { padding: 10px 16px; gap: 10px; }
+    dialog.sheet { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 22px 22px 0 0; max-height: 92vh; padding-bottom: env(safe-area-inset-bottom); }
+    dialog.sheet[open] { animation-name: sheetUp; }
+    dialog.sheet.closing { animation-name: sheetDown; }
+    @keyframes sheetUp { from { transform: translateY(100%); } }
+    @keyframes sheetDown { to { transform: translateY(100%); } }
+    .sheet .grab { display: block; width: 36px; height: 5px; border-radius: 3px; background: var(--label-3); margin: 7px auto 0; flex: none; }
+    .sheet .sh-head { padding: 10px 16px 12px; }
+    .sheet .sh-body { padding: 14px 16px 22px; }
+    .sheet .big { font-size: 2rem; }
     main { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); gap: 24px; }
     .largetitle { font-size: 1.875rem; }
     .group-h { flex-wrap: wrap; row-gap: 2px; }
@@ -376,6 +440,14 @@
       </div>
     </section>
   </main>
+  <dialog class="sheet" id="sheet" aria-labelledby="shTitle">
+    <div class="grab" aria-hidden="true"></div>
+    <div class="sh-head" id="shHead">
+      <div style="min-width:0;flex:1"><div class="sh-title" id="shTitle"></div><div class="sh-sub" id="shSub"></div></div>
+      <button class="btn icon" id="shClose" type="button" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="sh-body" id="shBody"></div>
+  </dialog>
 </div>
 
 <script>
@@ -386,6 +458,7 @@
   const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.publishableKey);
   const holderKey = new URLSearchParams(location.hash.slice(1)).get("key"); // fragment: never sent to a server
   let data = null, timer = null, rangeDays = 30, firstRender = true;
+  let openList = [], closedList = [], sheetFor = null;
   let actFilter = "all", feedLimit = 30, seenEvents = new Set(), liveChannel = null, renderTimer = null, refreshTimer = null;
 
   // ---------- helpers ----------
@@ -477,7 +550,7 @@
     $("botsHint").textContent = bots.length ? `${running} of ${bots.length} running` : "";
     $("bots").innerHTML = bots.length ? bots.map((b, i) => {
       const t = b.totals || {}, wr = t.closed ? Math.round(100 * t.won / t.closed) + "%" : "–", syms = b.symbols || [];
-      return `<article class="card bot${appear}" style="animation-delay:${80 + i * 25}ms">
+      return `<article class="card bot tap${appear}" style="animation-delay:${80 + i * 25}ms" tabindex="0" role="button" data-bot="${i}" aria-label="Details for ${esc(b.label)}">
         <div class="top">
           <div style="min-width:0"><div class="name">${esc(b.label)}</div>
             <div class="meta" title="${esc(syms.join(", "))}">${esc(b.timeframe)} · ${esc(syms.slice(0, 3).join(", "))}${syms.length > 3 ? ` +${syms.length - 3}` : ""}${accts.size > 1 ? " · " + esc(b.login) : ""}</div></div>
@@ -490,12 +563,13 @@
           <div class="stat"><div class="k">Closed P/L</div><div class="v tnum">${signed(t.pl)}</div></div>
           <div class="stat"><div class="k">Open P/L</div><div class="v tnum">${signed(t.openPl)}</div></div>
         </div>
+        <div class="more">${(b.open || []).length ? (b.open.length + " open trade" + (b.open.length > 1 ? "s" : "") + " · ") : ""}Settings, rules and history ›</div>
       </article>`;
     }).join("") : `<div class="card pad muted">No bots yet.</div>`;
 
-    const open = bots.flatMap((b) => (b.open || []).map((o) => ({ ...o, bot: b.label, login: b.login })));
+    const open = openList = bots.flatMap((b) => (b.open || []).map((o) => ({ ...o, bot: b.label, login: b.login, botRef: b })));
     table($("open"), [["Symbol"], ["Bot", 0, 1], ["Lots", 1, 1], ["Opened", 0, 1], ["Entry", 1, 1], ["Now", 1, 2], ["Stop", 1, 1], ["Target", 1, 1], ["P/L", 1]],
-      open.map((o) => `<tr><td><span class="side ${o.side === "sell" ? "sell" : "buy"}">${esc(o.side)}</span> ${esc(o.symbol)}<span class="sub m-sub">${esc(o.lots)} lots · ${esc(o.bot)}</span></td><td class="opt">${esc(o.bot)}</td><td class="num opt">${esc(o.lots)}</td><td class="opt">${when(o.openTime * 1000)}</td>
+      open.map((o, i) => `<tr class="tap" tabindex="0" role="button" data-open="${i}" aria-label="Details for ${esc(o.side)} ${esc(o.symbol)}"><td><span class="side ${o.side === "sell" ? "sell" : "buy"}">${esc(o.side)}</span> ${esc(o.symbol)}<span class="sub m-sub">${esc(o.lots)} lots · ${esc(o.bot)}</span></td><td class="opt">${esc(o.bot)}</td><td class="num opt">${esc(o.lots)}</td><td class="opt">${when(o.openTime * 1000)}</td>
         <td class="num opt">${esc(o.openPrice)}</td><td class="num xs-hide">${esc(o.price)}</td><td class="num opt">${+o.sl ? esc(o.sl) : "–"}</td><td class="num opt">${+o.tp ? esc(o.tp) : "–"}</td><td class="num">${signed(o.pl)}</td></tr>`),
       "No open trades right now.");
 
@@ -506,6 +580,7 @@
 
     renderFeed();
     if (licenses) renderLicenses();
+    refreshSheet();
   }
 
   // ---------- live activity ----------
@@ -559,12 +634,153 @@
   function renderClosed() {
     const { bots, trades } = data, f = $("closedBot").value;
     const label = (t) => bots.find((b) => b.magic === t.magic && b.login === t.login && b.server === t.server)?.label || "#" + t.magic;
-    const rows = trades.filter((t) => !f || f === (t.license_id ?? "") + "|" + acctId(t) + "|" + t.magic || (!t.license_id && f.endsWith("|" + acctId(t) + "|" + t.magic))).slice(0, 100);
+    const rows = closedList = trades.filter((t) => !f || f === (t.license_id ?? "") + "|" + acctId(t) + "|" + t.magic || (!t.license_id && f.endsWith("|" + acctId(t) + "|" + t.magic))).slice(0, 100);
     table($("closed"), [["Trade"], ["Closed", 0, 1], ["Lots", 1, 1], ["Entry", 1, 1], ["Exit", 1, 1], ["Reason", 0, 1], ["P/L", 1]],
-      rows.map((t) => `<tr><td><span class="side ${t.side === "sell" ? "sell" : "buy"}">${esc(t.side)}</span> ${esc(t.symbol)}<span class="sub">${esc(label(t))}</span></td><td class="opt">${when(t.close_time)}</td><td class="num opt">${esc(t.lots)}</td>
+      rows.map((t, i) => `<tr class="tap" tabindex="0" role="button" data-closed="${i}" aria-label="Details for ${esc(t.side)} ${esc(t.symbol)}"><td><span class="side ${t.side === "sell" ? "sell" : "buy"}">${esc(t.side)}</span> ${esc(t.symbol)}<span class="sub">${esc(label(t))}</span></td><td class="opt">${when(t.close_time)}</td><td class="num opt">${esc(t.lots)}</td>
         <td class="num opt">${esc(t.open_price)}</td><td class="num opt">${esc(t.close_price)}</td><td class="opt muted">${esc(t.exit)}</td><td class="num">${signed(t.pl)}<span class="sub m-sub">${when(t.close_time)}</span></td></tr>`),
       "No closed trades yet.");
   }
+
+  // ---------- detail sheet ----------
+  const digitsOf = (...v) => Math.max(0, ...v.filter((x) => x != null && x !== "").map((x) => (String(x).split(".")[1] || "").length));
+  const px = (v, d) => (+v ? (+v).toFixed(d) : "–");
+  const dur = (a, b) => { let s = Math.max(0, (b - a) / 1000); const d = Math.floor(s / 86400); s -= d * 86400; const h = Math.floor(s / 3600), m = Math.round((s - h * 3600) / 60);
+    return d ? `${d} d ${h} h` : h ? `${h} h ${m} min` : s < 60 ? `${Math.round(s)} s` : `${m} min`; };
+  const botOf = (t) => data.bots.find((b) => b.magic == t.magic && b.login == t.login && b.server === t.server);
+  const kv = (pairs) => `<div class="kv">${pairs.filter(Boolean).map((p) => p.note ? `<div class="note">${p.note}</div>` : `<div>${p[0]}</div><div>${p[1]}</div>`).join("")}</div>`;
+
+  // a price rail with stop, entry, current/exit and target, placed to scale
+  function ladder({ side, entry, sl, tp, now, nowLabel }) {
+    const pts = [["sl", "Stop", sl], ["en", "Entry", entry], ["px", nowLabel, now], ["tp", "Target", tp]].filter(([, , v]) => +v);
+    if (pts.length < 2) return "";
+    const lo = Math.min(...pts.map((p) => +p[2])), hi = Math.max(...pts.map((p) => +p[2])), span = hi - lo || 1;
+    const x = (v) => 4 + 92 * ((+v - lo) / span);
+    const d = digitsOf(entry, sl, tp, now);
+    const zone = (a, b, cls) => +a && +b ? `<div class="zone ${cls}" style="left:${Math.min(x(a), x(b))}%;width:${Math.abs(x(a) - x(b))}%"></div>` : "";
+    // labels alternate above/below so close prices don't collide
+    const order = [...pts].sort((a, b) => +a[2] - +b[2]);
+    const marks = order.map(([k, name, v], i) => {
+      const xx = x(v), edge = xx < 14 ? " edgeL" : xx > 86 ? " edgeR" : "";
+      return `<div class="mk ${k} ${i % 2 ? "down" : "up"}${edge}" style="left:${xx}%"><span class="pin"></span><span class="lb"><b>${name}</b>${px(v, d)}</span></div>`;
+    }).join("");
+    return `<div class="ladder" role="img" aria-label="${esc(pts.map(([, n, v]) => n + " " + px(v, d)).join(", "))}"><div class="rail"></div>${zone(entry, sl, "loss")}${zone(entry, tp, "win")}${marks}</div>`;
+  }
+
+  function tradeSheet(t, isOpen) {
+    const b = isOpen ? t.botRef : botOf(t);
+    const entry = isOpen ? t.openPrice : t.open_price, now = isOpen ? t.price : t.close_price;
+    const sl = isOpen ? t.sl : t.sl, tp = isOpen ? t.tp : t.tp, slOpen = isOpen ? null : t.sl_open;
+    const opened = isOpen ? t.openTime * 1000 : new Date(t.open_time).getTime(), closed = isOpen ? Date.now() : new Date(t.close_time).getTime();
+    const dir = t.side === "sell" ? -1 : 1, d = digitsOf(entry, now, sl, tp);
+    const moved = (now - entry) * dir, perUnit = moved ? t.pl / moved : null; // money per 1.0 price move, from this trade's own P/L
+    const atLevel = (lvl) => perUnit && +lvl ? perUnit * (lvl - entry) * dir : null;
+    const riskRef = +slOpen || +sl;
+    const r = riskRef && Math.abs(entry - riskRef) > 0 ? (moved / Math.abs(entry - riskRef)) : null;
+    const noLevels = !isOpen && t.sl === undefined || (!isOpen && t.sl == null && t.tp == null);
+    $("shTitle").innerHTML = `<span class="side ${t.side === "sell" ? "sell" : "buy"}" style="font-size:.875rem">${esc(t.side)}</span> ${esc(t.symbol)}`;
+    $("shSub").textContent = `${b?.label || "#" + t.magic} · ${esc(t.lots)} lots · ${isOpen ? "open" : "closed"}`;
+    $("shBody").innerHTML = `
+      <div><div class="big tnum">${signed(t.pl)}</div><div class="big-k">${isOpen ? "Open result now" : "Result"}${r != null && isFinite(r) ? ` · ${r >= 0 ? "+" : "−"}${Math.abs(r).toFixed(2)} R` : ""}</div></div>
+      ${noLevels ? "" : ladder({ side: t.side, entry, sl, tp, now, nowLabel: isOpen ? "Now" : "Exit" })}
+      <div><h3>Levels</h3>${kv([
+        ["Entry", px(entry, d)],
+        [isOpen ? "Price now" : "Exit price", px(now, d)],
+        ["Stop loss", noLevels ? '<span class="muted">not recorded</span>' : +sl ? `${px(sl, d)}${atLevel(sl) != null ? ` <span class="muted">(${signed(atLevel(sl))})</span>` : ""}` : '<span class="muted">none</span>'],
+        ["Take profit", noLevels ? '<span class="muted">not recorded</span>' : +tp ? `${px(tp, d)}${atLevel(tp) != null ? ` <span class="muted">(${signed(atLevel(tp))})</span>` : ""}` : '<span class="muted">none</span>'],
+        +slOpen && +sl && Math.abs(slOpen - sl) > 1e-9 ? ["Stop when opened", px(slOpen, d)] : null,
+        noLevels ? { note: "This trade closed before the bot started saving its stop and target. Trades closed from now on show them." } : null,
+        perUnit && (+sl || +tp) ? { note: "Amounts in brackets are what the trade would make or lose at that level, worked out from its own result." } : null,
+      ])}</div>
+      <div><h3>Trade</h3>${kv([
+        ["Bot", esc(b?.label || "#" + t.magic)],
+        ["Direction", t.side === "sell" ? "Sell (short)" : "Buy (long)"],
+        ["Size", esc(t.lots) + " lots"],
+        ["Opened", esc(new Date(opened).toLocaleString())],
+        isOpen ? ["Open for", dur(opened, closed)] : ["Closed", esc(new Date(closed).toLocaleString())],
+        isOpen ? null : ["Held for", dur(opened, closed)],
+        isOpen ? null : ["Closed by", esc({ bot: "the bot", "stop loss": "stop loss", "take profit": "take profit", manual: "hand", "stop out": "broker stop-out" }[t.exit] || t.exit || "–")],
+        ["Account", `${esc(t.login)} · ${esc(t.server || b?.server || "")}`],
+      ])}</div>`;
+  }
+
+  function botSheet(b) {
+    const t = b.totals || {}, s = b.settings || {}, ru = b.rules || {}, cur = b.currency || "";
+    const wr = t.closed ? Math.round(100 * t.won / t.closed) + "%" : "–";
+    const pf = t.grossLoss ? (t.grossWin / t.grossLoss).toFixed(2) : t.grossWin ? "∞" : "–";
+    const mine = data.trades.filter((x) => x.magic == b.magic && x.login == b.login && x.server === b.server).slice(0, 15);
+    const evs = (data.events || []).filter((e) => e.magic == b.magic && e.login == b.login && e.server === b.server).slice(0, 8);
+    const openIdx = openList.map((o, i) => [o, i]).filter(([o]) => o.botRef === b);
+    $("shTitle").textContent = b.label;
+    $("shSub").innerHTML = `<span class="dot ${stateClass(b)}" style="display:inline-block;vertical-align:middle;margin-right:6px"></span>${esc(stateText(b))}`;
+    $("shBody").innerHTML = `
+      <div><div class="big tnum">${signed((+t.pl || 0) + (+t.openPl || 0))}</div><div class="big-k">Total result incl. open trades · ${esc(cur)}</div></div>
+      ${b.last_event ? `<div class="kv"><div class="note" style="font-size:.875rem;color:var(--label)!important">${esc(b.last_event)}</div></div>` : ""}
+      <div><h3>Performance</h3>${kv([["Closed trades", esc(t.closed ?? 0)], ["Won", wr], ["Closed P/L", signed(t.pl)], ["Open P/L", signed(t.openPl)],
+        ["Profit factor", pf], ["Biggest drop", t.maxDrawdown ? "−" + fmt(t.maxDrawdown) : "–"], ["Today", `${signed(b.today?.result)} · ${esc(b.today?.trades ?? 0)} trades`]])}</div>
+      ${openIdx.length ? `<div><h3>Open trades</h3><table class="mini">${openIdx.map(([o, i]) => `<tr class="tap" tabindex="0" role="button" data-open="${i}"><td><span class="side ${o.side === "sell" ? "sell" : "buy"}">${esc(o.side)}</span> ${esc(o.symbol)}</td><td class="muted">SL ${+o.sl ? esc(o.sl) : "–"} · TP ${+o.tp ? esc(o.tp) : "–"}</td><td class="num">${signed(o.pl)}</td></tr>`).join("")}</table></div>` : ""}
+      <div><h3>Strategy</h3>${kv([["Strategy", esc(b.strategy || b.label)], ["Timeframe", esc(b.timeframe || "–")], ["Mode", b.mode === "live" ? "Real money" : esc(b.mode || "–")],
+        ["Account", `${esc(b.login)} · ${esc(b.server)}`]])}
+        <div class="chips" style="margin-top:10px">${(b.symbols || []).map((x) => `<span class="chip">${esc(x)}</span>`).join("")}</div></div>
+      <div><h3>Settings</h3>${kv([
+        ["Risk per trade", s.fixedLots ? esc(s.fixedLots) + " lots fixed" : s.riskPct ? esc(s.riskPct) + "% of balance" : "–"],
+        ["Max open trades", esc(s.maxOpen ?? "–")], ["Max trades a day", s.maxPerDay ? esc(s.maxPerDay) : "no limit"],
+        s.stopMoney ? ["Stop per trade", fmt(s.stopMoney) + " " + esc(cur)] : null,
+        s.closeAtProfit ? ["Close all at profit", fmt(s.closeAtProfit) + " " + esc(cur)] : null])}</div>
+      <div><h3>Switch-off rules</h3>${kv([
+        ["Loss limit", ru.lossLimit ? "−" + fmt(ru.lossLimit) + " " + esc(cur) : "off"], ["Drop from best", ru.drawdownLimit ? fmt(ru.drawdownLimit) + " " + esc(cur) : "off"],
+        ["Minimum win rate", ru.minWinPct ? `${esc(ru.minWinPct)}% after ${esc(ru.afterTrades)} trades` : "off"],
+        ["Counting from", ru.from ? esc(new Date(ru.from * 1000).toLocaleDateString()) : "–"],
+        ru.switchedOff ? { note: "Switched off: " + esc(ru.reason || "") } : null])}</div>
+      ${mine.length ? `<div><h3>Recent closed trades</h3><table class="mini">${mine.map((x) => { const i = closedList.indexOf(x);
+        return `<tr${i >= 0 ? ` class="tap" tabindex="0" role="button" data-closed="${i}"` : ""}><td><span class="side ${x.side === "sell" ? "sell" : "buy"}">${esc(x.side)}</span> ${esc(x.symbol)}<span class="sub">${when(x.close_time)}</span></td><td class="muted">${esc(x.exit || "")}</td><td class="num">${signed(x.pl)}</td></tr>`; }).join("")}</table></div>` : ""}
+      ${evs.length ? `<div><h3>Recent activity</h3><table class="mini">${evs.map((e) => `<tr><td>${esc(e.text)}</td><td class="num muted" style="white-space:nowrap">${evAgo(e.ts)}</td></tr>`).join("")}</table></div>` : ""}
+      <div class="kv"><div class="note">Bots are changed and started or stopped in MetaTrader. This page shows what they are doing.</div></div>`;
+  }
+
+  const sheet = $("sheet");
+  function openSheet(kind, ref) {
+    sheetFor = { kind, ref };
+    if (kind === "bot") botSheet(ref); else tradeSheet(ref, kind === "open");
+    $("shBody").scrollTop = 0;
+    if (!sheet.open) { sheet.classList.remove("closing"); sheet.style.transform = ""; sheet.showModal(); }
+  }
+  function closeSheet() {
+    if (!sheet.open || sheet.classList.contains("closing")) return;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    sheet.classList.add("closing");
+    setTimeout(() => { sheet.close(); sheet.classList.remove("closing"); sheet.style.transform = ""; sheetFor = null; }, reduce ? 0 : 210);
+  }
+  // keep an open sheet current when new data arrives
+  function refreshSheet() {
+    if (!sheet.open || !sheetFor) return;
+    const { kind, ref } = sheetFor;
+    if (kind === "bot") { const nb = data.bots.find((x) => x.magic == ref.magic && x.login == ref.login && x.server === ref.server); if (nb) botSheet((sheetFor.ref = nb)); }
+    else if (kind === "open") { const no = openList.find((o) => o.symbol === ref.symbol && o.openTime === ref.openTime && o.botRef?.magic == ref.botRef?.magic); if (no) tradeSheet((sheetFor.ref = no), true); }
+  }
+  $("shClose").addEventListener("click", closeSheet);
+  sheet.addEventListener("cancel", (e) => { e.preventDefault(); closeSheet(); });
+  sheet.addEventListener("click", (e) => { if (e.target === sheet) closeSheet(); }); // tap outside
+  const pick = (el) => {
+    const r = el.closest("[data-open],[data-closed],[data-bot]"); if (!r || !data) return false;
+    if (r.dataset.open != null) openSheet("open", openList[+r.dataset.open]);
+    else if (r.dataset.closed != null) openSheet("closed", closedList[+r.dataset.closed]);
+    else openSheet("bot", data.bots[+r.dataset.bot]);
+    return true;
+  };
+  document.addEventListener("click", (e) => { if (!e.target.closest("a,select,input,label")) pick(e.target); });
+  document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-open],[data-closed],[data-bot]")) { e.preventDefault(); pick(e.target); } });
+  // drag the sheet down to dismiss (phones)
+  (() => {
+    let y0 = null, dy = 0, t0 = 0;
+    const head = $("shHead"), grab = sheet.querySelector(".grab");
+    const down = (e) => { if (innerWidth > 600 || e.target.closest("button")) return; y0 = e.clientY; dy = 0; t0 = performance.now(); sheet.style.transition = "none"; e.currentTarget.setPointerCapture?.(e.pointerId); };
+    const move = (e) => { if (y0 == null) return; dy = Math.max(0, e.clientY - y0); sheet.style.transform = `translateY(${dy}px)`; };
+    const up = () => { if (y0 == null) return; const v = dy / Math.max(1, performance.now() - t0); y0 = null;
+      sheet.style.transition = "transform .35s var(--spring)";
+      if (dy > 120 || v > 0.6) { sheet.style.transform = "translateY(100%)"; setTimeout(() => { sheet.close(); sheet.style.transition = ""; sheet.style.transform = ""; sheetFor = null; }, 300); }
+      else { sheet.style.transform = ""; setTimeout(() => (sheet.style.transition = ""), 360); } };
+    for (const el of [head, grab]) { el.addEventListener("pointerdown", down); el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up); }
+  })();
 
   // segmented range control
   function placeSeg(id, isOn) {
