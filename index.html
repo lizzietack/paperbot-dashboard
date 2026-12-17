@@ -297,6 +297,24 @@
 
   @media (max-width: 440px) { .navbar .brand-name { display: none; } }
 
+  /* master trading switch on the account card */
+  .master { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 12px 14px; border-radius: var(--r-md); background: var(--bg); }
+  .master .mt { flex: 1; min-width: 0; }
+  .master .mt b { display: block; font-size: 1rem; letter-spacing: -.01em; }
+  .master .mt span { display: block; font-size: .8125rem; color: var(--label-2); letter-spacing: 0; line-height: 1.35; margin-top: 2px; }
+  .master.off { background: color-mix(in srgb, var(--red-dot) 12%, var(--card)); }
+  .master.off .mt b { color: var(--red); }
+  .master .mt span.arm { color: var(--orange); font-weight: 600; }
+  .switch { appearance: none; border: 0; padding: 0; flex: none; width: 51px; height: 31px; border-radius: 16px; background: var(--fill-2); position: relative; cursor: pointer;
+    transition: background-color .25s ease; }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff;
+    box-shadow: 0 2px 6px rgba(0,0,0,.2); transition: transform .3s var(--spring); }
+  .switch[aria-checked="true"] { background: var(--green-dot); }
+  .switch[aria-checked="true"]::after { transform: translateX(20px); }
+  .switch:disabled { opacity: .5; cursor: default; }
+  .switch:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .acct.halted { box-shadow: 0 0 0 2px var(--red-dot), var(--shadow); }
+
   /* toast */
   .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 1000;
     background: var(--material); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
@@ -583,7 +601,7 @@
       else { cur.count++; cur.openPl += +b.totals?.openPl || 0; cur.todayPl += +b.today?.result || 0; }
     }
     $("accounts").innerHTML = accts.size ? [...accts.values()].map((a, i) => `
-      <article class="card pad acct${appear}" style="animation-delay:${i * 40}ms">
+      <article class="card pad acct${acctRow(a)?.trading_halted ? " halted" : ""}${appear}" style="animation-delay:${i * 40}ms">
         <div class="eyebrow">${modeBadge(a.mode)}<span class="tnum">${esc(a.login)}</span><span>·</span><span>${esc(a.server)}</span>${licName(a.license_id) ? `<span>·</span><span>${esc(licName(a.license_id))}</span>` : ""}</div>
         <div class="hero tnum">${money(a.equity)}<span class="cur">${esc(a.currency || "")}</span></div>
         <div class="muted" style="font-size:.8125rem;letter-spacing:0">Equity</div>
@@ -592,6 +610,7 @@
           <div class="stat"><div class="k">Open P/L</div><div class="v tnum">${signed(a.openPl)}</div></div>
           <div class="stat"><div class="k">Today</div><div class="v tnum">${signed(a.todayPl)}</div></div>
         </div>
+        ${masterRow(a)}
         <div class="foot"><span class="dot ${stale(a.updated_at) ? "stale" : "run"}"></span>${a.count} bot${a.count === 1 ? "" : "s"} · ${stale(a.updated_at) ? "no report " + ago(a.updated_at) : "reported " + ago(a.updated_at)}</div>
       </article>`).join("") : `<div class="card pad muted">No bot has reported yet. Set the dashboard address and license key on a bot, then wait a minute.</div>`;
 
@@ -677,6 +696,7 @@
         if (e.kind === "close" || e.kind === "buy" || e.kind === "sell") scheduleRefresh(); // pull the new trade and equity
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "bot_commands" }, ({ new: c }) => onCmdUpdate(c))
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "license_accounts" }, () => scheduleRefresh())
       .on("postgres_changes", { event: "*", schema: "public", table: "bots" }, ({ new: b }) => {
         if (!data || !b?.magic) return;
         const i = data.bots.findIndex((x) => x.license_id === b.license_id && x.login == b.login && x.server === b.server && x.magic == b.magic);
@@ -869,15 +889,53 @@
       b.classList.toggle("armed", on); b.textContent = on ? arm.label : b.dataset.label;
     }
   }
+  // ---------- master trading switch (one per account) ----------
+  const acctRow = (x) => (data?.accounts || []).find((r) => r.license_id === x.license_id && r.login == x.login && r.server === x.server);
+  const acctHalted = (b) => !!acctRow(b)?.trading_halted;
+  let masterArm = null; // account key armed for switching back on
+  const acctKey = (x) => `${x.license_id}|${x.login}|${x.server}`;
+  function masterRow(a) {
+    if (holderKey || !acctRow(a)) return "";
+    const off = acctRow(a).trading_halted, k = acctKey(a), armedOn = off && masterArm?.k === k && Date.now() < masterArm.until;
+    const bots = data.bots.filter((b) => acctKey(b) === k), old = bots.filter((b) => !canControl(b) && !stale(b.updated_at)).length;
+    return `<div class="master${off ? " off" : ""}">
+      <div class="mt"><b>${off ? "Trading is OFF" : "Trading is ON"}</b>
+        <span class="${armedOn ? "arm" : ""}">${armedOn ? "Tap the switch again to let the bots trade" : off ? `No bot opens a new trade until you switch this on${acctRow(a).halted_at ? " · off since " + esc(when(acctRow(a).halted_at)) : ""}.` : "Bots may open trades. Switch off to stop all of them."}${old ? ` ${old} bot${old > 1 ? "s" : ""} on an old version can’t be stopped from here.` : ""}</span></div>
+      <button class="switch" type="button" role="switch" aria-checked="${!off}" aria-label="Trading on account ${esc(a.login)}" data-master="${esc(k)}"></button></div>`;
+  }
+  async function setMaster(k, on) {
+    const [license_id, login, server] = [k.split("|")[0], k.split("|")[1], k.split("|").slice(2).join("|")];
+    const { error } = await sb.from("license_accounts").update({ trading_halted: !on, halted_at: on ? null : new Date().toISOString() })
+      .eq("license_id", license_id).eq("login", login).eq("server", server);
+    if (error) { toast(`<span class="bad">✕</span> Couldn’t switch: ${esc(error.message)}`); return; }
+    const row = data.accounts.find((r) => acctKey(r) === k); if (row) { row.trading_halted = !on; row.halted_at = on ? null : new Date().toISOString(); }
+    const bots = data.bots.filter((b) => acctKey(b) === k && canControl(b) && !/^switched off/.test(b.state || ""));
+    if (on) sendAll(bots.filter(isPaused), "resume", "trading back on");
+    else sendAll(bots.filter((b) => !isPaused(b)), "pause", "trading off");
+    if (!on && !bots.filter((b) => !isPaused(b)).length) toast(`<span class="ok">✓</span> Trading is off. All bots were already paused.`);
+    if (on && !bots.filter(isPaused).length) toast(`<span class="ok">✓</span> Trading is on.`);
+    render();
+  }
+  document.addEventListener("click", (e) => {
+    const sw = e.target.closest("[data-master]"); if (!sw || !data || holderKey) return;
+    e.stopPropagation();
+    const k = sw.dataset.master, off = acctRow({ license_id: k.split("|")[0], login: k.split("|")[1], server: k.split("|").slice(2).join("|") })?.trading_halted;
+    if (!off) { masterArm = null; setMaster(k, false); return; } // switching off: at once
+    if (masterArm?.k === k && Date.now() < masterArm.until) { masterArm = null; setMaster(k, true); return; }
+    masterArm = { k, until: Date.now() + 6000 }; render();
+    setTimeout(() => { if (masterArm && Date.now() >= masterArm.until) { masterArm = null; render(); } }, 6050);
+  }, true);
   const isPaused = (b) => /paused from the dashboard/.test(b.state || "");
   function quickBtn(b, i) {
     if (!canControl(b) || /^switched off/.test(b.state || "")) return "";
+    if (acctHalted(b)) return `<span class="ctl-note">Trading off</span>`;
     const waiting = pendingFor(b).length ? '<span class="spin"></span>' : "";
     return isPaused(b) ? `<button class="btn qbtn resume" type="button" data-q="resume" data-i="${i}" aria-label="Resume ${esc(b.label)}">${waiting}Resume</button>`
       : `<button class="btn qbtn pause" type="button" data-q="pause" data-i="${i}" aria-label="Pause new trades on ${esc(b.label)}">${waiting}Pause</button>`;
   }
   function renderBotsCtl() {
     const el = $("botsCtl"); if (!el) return;
+    el.innerHTML = ""; return; // the account's Trading switch does this now
     const ctl = (data?.bots || []).filter((b) => canControl(b) && !/^switched off/.test(b.state || ""));
     const nRun = ctl.filter((b) => !isPaused(b)).length, nPaused = ctl.length - nRun;
     el.innerHTML = (nPaused ? `<button class="btn qbtn resume" type="button" data-q="resume_all">Resume ${nPaused === ctl.length ? "all" : nPaused}</button>` : "")
@@ -899,6 +957,8 @@
     if (holderKey) return "";
     if (!canControl(b)) return `<div><h3>Controls</h3><div class="ctl-note">${stale(b.updated_at) ? "This bot isn’t reporting right now, so it can’t take commands." : "Controls need bot version 3.12 or later. This bot gets them at its next MT5 restart."}</div></div>`;
     const paused = /paused from the dashboard/.test(b.state || ""), nOpen = (b.open || []).length, pend = pendingFor(b);
+    if (acctHalted(b)) return `<div class="ctl"><h3>Controls</h3><div class="ctl-note"><b style="color:var(--red)">Trading is off for this account.</b> Switch it on in the account card at the top to let this bot trade again.</div>
+      <div class="ctl-row"><button class="btn destructive" type="button" data-act="close_all" ${nOpen ? "" : "disabled"}>Close ${nOpen > 1 ? "all " + nOpen + " trades" : nOpen ? "its trade" : "trades"}</button></div></div>`;
     return `<div class="ctl"><h3>Controls</h3>
       <div class="ctl-row">
         ${paused ? `<button class="btn" type="button" data-act="resume">Resume</button>` : `<button class="btn warn" type="button" data-act="pause">Pause new trades</button>`}
