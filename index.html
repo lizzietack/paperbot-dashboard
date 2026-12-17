@@ -70,7 +70,7 @@
   .btn.filled:active { opacity: .85; }
   .btn.destructive { color: var(--red); }
   .btn.plain { background: none; padding: 7px 6px; }
-  .btn.icon { width: 34px; height: 34px; padding: 0; display: inline-grid; place-items: center; }
+  .btn.icon { width: 34px; height: 34px; padding: 0; display: inline-grid; place-items: center; flex: none; }
   .btn.icon svg { width: 18px; height: 18px; }
   .btn:disabled { opacity: .4; cursor: default; transform: none; }
   :focus-visible { outline: 3px solid color-mix(in srgb, var(--blue) 60%, transparent); outline-offset: 2px; border-radius: 8px; }
@@ -173,7 +173,7 @@
   @media (max-width: 760px) { form.newlic { grid-template-columns: 1fr 1fr; } form.newlic label:first-child, form.newlic .btn { grid-column: 1 / -1; } }
 
   /* live indicator */
-  .live { display: inline-flex; align-items: center; gap: 6px; font-size: .75rem; font-weight: 600; letter-spacing: .02em; color: var(--label-2);
+  .live { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: .75rem; font-weight: 600; letter-spacing: .02em; color: var(--label-2);
     padding: 4px 10px; border-radius: 999px; background: var(--fill); white-space: nowrap; }
   .live .dot { width: 7px; height: 7px; }
   .live.on { color: var(--green); }
