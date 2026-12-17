@@ -312,6 +312,7 @@
     box-shadow: 0 2px 6px rgba(0,0,0,.2); transition: transform .3s var(--spring); }
   .switch[aria-checked="true"] { background: var(--green-dot); }
   .switch[aria-checked="true"]::after { transform: translateX(20px); }
+  .switch.armed { background: var(--orange-dot); }
   .switch:disabled { opacity: .5; cursor: default; }
   .switch:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
   .switch.sm { width: 44px; height: 27px; }
@@ -889,7 +890,8 @@
     setTimeout(() => { if (arm && Date.now() >= arm.until) { arm = null; reapplyArmed(); } }, 6050);
   }
   function reapplyArmed() {
-    for (const b of document.querySelectorAll("#shBody [data-act], #botsCtl [data-act]")) {
+    for (const b of document.querySelectorAll("#shBody [data-act], #botsCtl [data-act], #bots .switch[data-act]")) {
+      if (b.classList.contains("switch")) { const on = !!arm && arm.act === b.dataset.act && Date.now() < arm.until; b.classList.toggle("armed", on); b.closest(".botsw")?.querySelector("span")?.replaceChildren(on ? "Tap again" : "Off · rule"); continue; }
       if (!b.dataset.label) b.dataset.label = b.textContent;
       const on = !!arm && arm.act === b.dataset.act && Date.now() < arm.until;
       b.classList.toggle("armed", on); b.textContent = on ? arm.label : b.dataset.label;
@@ -932,8 +934,15 @@
     setTimeout(() => { if (masterArm && Date.now() >= masterArm.until) { masterArm = null; render(); } }, 6050);
   }, true);
   const isPaused = (b) => /paused from the dashboard/.test(b.state || "");
+  const ruleOff = (b) => /^switched off/.test(b.state || "");
+  const canRestart = (b) => ruleOff(b) && ((b.settings?.version || "") >= "3.14");
   function quickBtn(b, i) {
-    if (!canControl(b) || /^switched off/.test(b.state || "")) return "";
+    if (!canControl(b) || (ruleOff(b) && !canRestart(b))) return "";
+    if (ruleOff(b)) {
+      const waiting = pendingFor(b).length > 0;
+      return `<label class="botsw off"><span>${acctHalted(b) ? "Trading off" : waiting ? "Sending…" : "Off · rule"}</span><button class="switch sm" type="button" role="switch" aria-checked="false"
+        aria-label="Restart ${esc(b.label)}" data-q="restart" data-act="restart_${i}" data-i="${i}" ${acctHalted(b) || waiting ? "disabled" : ""}></button></label>`;
+    }
     const on = !isPaused(b) && !acctHalted(b), waiting = pendingFor(b).length > 0;
     const label = acctHalted(b) ? "Trading off" : waiting ? "Sending…" : on ? "On" : "Off";
     return `<label class="botsw${on ? "" : " off"}"><span>${label}</span><button class="switch sm" type="button" role="switch" aria-checked="${on}"
@@ -941,7 +950,7 @@
   }
   function renderBotsCtl() {
     const el = $("botsCtl"); if (!el) return;
-    el.innerHTML = ""; return; // the account's Trading switch does this now
+    el.innerHTML = ""; reapplyArmed(); return; // the account's Trading switch does this now
     const ctl = (data?.bots || []).filter((b) => canControl(b) && !/^switched off/.test(b.state || ""));
     const nRun = ctl.filter((b) => !isPaused(b)).length, nPaused = ctl.length - nRun;
     el.innerHTML = (nPaused ? `<button class="btn qbtn resume" type="button" data-q="resume_all">Resume ${nPaused === ctl.length ? "all" : nPaused}</button>` : "")
@@ -952,6 +961,12 @@
     const btn = e.target.closest("[data-q]"); if (!btn || !data || holderKey) return;
     e.stopPropagation();
     const q = btn.dataset.q, ctl = data.bots.filter((b) => canControl(b) && !/^switched off/.test(b.state || ""));
+    if (q === "restart") {
+      const b = data.bots[+btn.dataset.i]; if (!b || acctHalted(b)) return;
+      armed(btn, "", () => sendCmd(b, "restart_rules", {}, "restart (rules count from now)"));
+      if (arm) toast(`Tap the switch again to restart ${esc(b.label)}. Its switch-off rules (like the loss limit) will count again from now.`, 6000);
+      return;
+    }
     if (q === "toggle") { const b = data.bots[+btn.dataset.i]; if (b && !acctHalted(b)) { const c = isPaused(b) ? "resume" : "pause"; btn.setAttribute("aria-checked", String(c === "resume")); sendCmd(b, c, {}, c === "resume" ? "switched on" : "switched off"); } }
     else if (q === "resume_all") sendAll(ctl.filter(isPaused), "resume", "resume");
     else if (q === "pause_all") {
