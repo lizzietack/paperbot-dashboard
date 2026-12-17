@@ -213,7 +213,7 @@
 
   /* detail sheet */
   dialog.sheet { border: 0; padding: 0; background: var(--card); color: var(--label); border-radius: var(--r-lg); width: min(560px, calc(100vw - 32px));
-    max-height: min(86vh, 860px); overflow: hidden; box-shadow: 0 24px 80px rgba(0,0,0,.28); }
+    max-height: min(86vh, 860px); max-height: min(86dvh, 860px); overflow: hidden; box-shadow: 0 24px 80px rgba(0,0,0,.28); }
   dialog.sheet[open] { display: flex; flex-direction: column; animation: sheetIn .42s var(--spring) both; }
   dialog.sheet.closing { animation: sheetOut .22s ease-in both; }
   dialog.sheet::backdrop { background: rgba(0,0,0,.32); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); animation: fadeIn .3s ease both; }
@@ -304,7 +304,9 @@
     .navbar { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
     .navbar .status { display: none; }
     .ev { padding: 10px 16px; gap: 10px; }
-    dialog.sheet { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 22px 22px 0 0; max-height: 92vh; padding-bottom: env(safe-area-inset-bottom); }
+    /* svh = the height left when Safari shows its address and tool bars, so the top (title, close button) is never hidden behind them */
+    dialog.sheet { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 22px 22px 0 0; max-height: 88vh; max-height: calc(100svh - 28px); max-height: calc(100dvh - 28px);
+      padding-bottom: env(safe-area-inset-bottom); }
     dialog.sheet[open] { animation-name: sheetUp; }
     dialog.sheet.closing { animation-name: sheetDown; }
     @keyframes sheetUp { from { transform: translateY(100%); } }
