@@ -256,6 +256,36 @@
 
   @media (prefers-reduced-motion: reduce) { dialog.sheet[open], dialog.sheet.closing, dialog.sheet::backdrop { animation-duration: .01s !important; } }
 
+  /* controls */
+  .ctl { display: grid; gap: 8px; }
+  .ctl-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .ctl-row .btn { flex: 1 1 140px; padding: 11px 14px; font-weight: 600; background: var(--fill); color: var(--blue); }
+  .ctl-row .btn.warn { color: var(--orange); }
+  .ctl-row .btn.destructive { color: var(--red); }
+  .ctl-row .btn.armed { background: var(--red-dot); color: #fff; }
+  .ctl-row .btn.armed.warn { background: var(--orange-dot); }
+  .ctl-note { font-size: .8125rem; color: var(--label-2); letter-spacing: 0; line-height: 1.4; }
+  .lvl-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .lvl-form label { display: grid; gap: 4px; font-size: .8125rem; color: var(--label-2); letter-spacing: 0; }
+  .lvl-form input { font: inherit; font-size: 1rem; font-variant-numeric: tabular-nums; padding: 10px 12px; border-radius: var(--r-sm);
+    border: 0; background: var(--bg); color: var(--label); width: 100%; min-width: 0; }
+  .lvl-form input:focus { outline: 2px solid var(--blue); outline-offset: 0; }
+  .lvl-form .err { grid-column: 1 / -1; color: var(--red); font-size: .8125rem; min-height: 0; }
+  .pending { display: inline-flex; align-items: center; gap: 6px; font-size: .8125rem; color: var(--label-2); }
+  .spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--label-3); border-top-color: var(--blue); animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* toast */
+  .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 1000;
+    background: var(--material); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
+    color: var(--label); border-radius: 999px; padding: 10px 18px; font-size: .9375rem; font-weight: 500; letter-spacing: -.01em;
+    box-shadow: 0 8px 30px rgba(0,0,0,.18); max-width: calc(100vw - 32px); display: flex; gap: 8px; align-items: center;
+    animation: toastIn .45s var(--spring) both; }
+  .toast.out { animation: toastOut .25s ease-in both; }
+  .toast .ok { color: var(--green); } .toast .bad { color: var(--red); }
+  @keyframes toastIn { from { opacity: 0; transform: translate(-50%, 16px) scale(.96); } }
+  @keyframes toastOut { to { opacity: 0; transform: translate(-50%, 8px); } }
+
   /* ---------- phones ---------- */
   .m-only, .m-sub { display: none; }
   .btn, .segmented button { white-space: nowrap; }
@@ -440,6 +470,7 @@
       </div>
     </section>
   </main>
+  <div id="toasts" aria-live="polite"></div>
   <dialog class="sheet" id="sheet" aria-labelledby="shTitle">
     <div class="grab" aria-hidden="true"></div>
     <div class="sh-head" id="shHead">
@@ -618,6 +649,7 @@
         scheduleRender();
         if (e.kind === "close" || e.kind === "buy" || e.kind === "sell") scheduleRefresh(); // pull the new trade and equity
       })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "bot_commands" }, ({ new: c }) => onCmdUpdate(c))
       .on("postgres_changes", { event: "*", schema: "public", table: "bots" }, ({ new: b }) => {
         if (!data || !b?.magic) return;
         const i = data.bots.findIndex((x) => x.license_id === b.license_id && x.login == b.login && x.server === b.server && x.magic == b.magic);
@@ -682,6 +714,7 @@
     $("shBody").innerHTML = `
       <div><div class="big tnum">${signed(t.pl)}</div><div class="big-k">${isOpen ? "Open result now" : "Result"}${r != null && isFinite(r) ? ` · ${r >= 0 ? "+" : "−"}${Math.abs(r).toFixed(2)} R` : ""}</div></div>
       ${noLevels ? "" : ladder({ side: t.side, entry, sl, tp, now, nowLabel: isOpen ? "Now" : "Exit" })}
+      ${isOpen ? tradeControls(t) : ""}
       <div><h3>Levels</h3>${kv([
         ["Entry", px(entry, d)],
         [isOpen ? "Price now" : "Exit price", px(now, d)],
@@ -714,6 +747,7 @@
     $("shSub").innerHTML = `<span class="dot ${stateClass(b)}" style="display:inline-block;vertical-align:middle;margin-right:6px"></span>${esc(stateText(b))}`;
     $("shBody").innerHTML = `
       <div><div class="big tnum">${signed((+t.pl || 0) + (+t.openPl || 0))}</div><div class="big-k">Total result incl. open trades · ${esc(cur)}</div></div>
+      ${botControls(b)}
       ${b.last_event ? `<div class="kv"><div class="note" style="font-size:.875rem;color:var(--label)!important">${esc(b.last_event)}</div></div>` : ""}
       <div><h3>Performance</h3>${kv([["Closed trades", esc(t.closed ?? 0)], ["Won", wr], ["Closed P/L", signed(t.pl)], ["Open P/L", signed(t.openPl)],
         ["Profit factor", pf], ["Biggest drop", t.maxDrawdown ? "−" + fmt(t.maxDrawdown) : "–"], ["Today", `${signed(b.today?.result)} · ${esc(b.today?.trades ?? 0)} trades`]])}</div>
@@ -734,8 +768,116 @@
       ${mine.length ? `<div><h3>Recent closed trades</h3><table class="mini">${mine.map((x) => { const i = closedList.indexOf(x);
         return `<tr${i >= 0 ? ` class="tap" tabindex="0" role="button" data-closed="${i}"` : ""}><td><span class="side ${x.side === "sell" ? "sell" : "buy"}">${esc(x.side)}</span> ${esc(x.symbol)}<span class="sub">${when(x.close_time)}</span></td><td class="muted">${esc(x.exit || "")}</td><td class="num">${signed(x.pl)}</td></tr>`; }).join("")}</table></div>` : ""}
       ${evs.length ? `<div><h3>Recent activity</h3><table class="mini">${evs.map((e) => `<tr><td>${esc(e.text)}</td><td class="num muted" style="white-space:nowrap">${evAgo(e.ts)}</td></tr>`).join("")}</table></div>` : ""}
-      <div class="kv"><div class="note">Bots are changed and started or stopped in MetaTrader. This page shows what they are doing.</div></div>`;
+      <div class="kv"><div class="note">${holderKey ? "This is a read-only view." : "Strategy and risk settings are changed in MetaTrader. Pause, resume and closing work from here."}</div></div>`;
   }
+
+  // ---------- controls (owner only, bots v3.12+) ----------
+  const canControl = (b) => !holderKey && !!b && (b.settings?.version || "") >= "3.12" && !stale(b.updated_at);
+  const pendingCmds = new Map(); // id -> { what, botKey }
+  const botKey = (b) => `${b.license_id}|${b.login}|${b.server}|${b.magic}`;
+  function toast(html, ms = 3800) {
+    const t = document.createElement("div"); t.className = "toast"; t.innerHTML = html; $("toasts").append(t);
+    setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 260); }, ms);
+  }
+  async function sendCmd(b, cmd, extra = {}, what = cmd) {
+    const { data: row, error } = await sb.from("bot_commands")
+      .insert({ license_id: b.license_id, login: b.login, server: b.server, magic: b.magic, cmd, ticket: 0, sl: 0, tp: 0, ...extra })
+      .select("id").single();
+    if (error) { toast(`<span class="bad">✕</span> Couldn’t send: ${esc(error.message)}`); return; }
+    pendingCmds.set(row.id, { what, key: botKey(b), at: Date.now() });
+    toast(`<span class="spin"></span> Sent to ${esc(b.label)}: ${esc(what)}`, 2500);
+    refreshSheet();
+    // the bot normally answers within ~10 s; say so if it doesn't
+    setTimeout(() => { if (pendingCmds.has(row.id)) { toast(`Still waiting for ${esc(b.label)}. It answers on its next check, at most a minute.`, 5000); } }, 25000);
+  }
+  function onCmdUpdate(c) {
+    const p = pendingCmds.get(c.id);
+    if (!p || !["done", "failed", "expired"].includes(c.status)) return;
+    pendingCmds.delete(c.id);
+    const b = data?.bots.find((x) => botKey(x) === p.key);
+    toast(c.status === "done" ? `<span class="ok">✓</span> ${esc(b?.label || "Bot")}: ${esc(c.result || p.what)}`
+      : `<span class="bad">✕</span> ${esc(b?.label || "Bot")}: ${esc(c.result || c.status)}`, 5000);
+    scheduleRefresh();
+    refreshSheet();
+  }
+  // if the live connection drops, still find out how commands went
+  setInterval(async () => {
+    if (!pendingCmds.size || holderKey) return;
+    const { data: rows } = await sb.from("bot_commands").select("id,status,result").in("id", [...pendingCmds.keys()]);
+    for (const c of rows || []) onCmdUpdate(c);
+  }, 4000);
+  const pendingFor = (b) => [...pendingCmds.values()].filter((p) => p.key === botKey(b));
+  // two-step button for anything that closes trades or removes protection
+  function armed(btn, label, run) {
+    if (btn.classList.contains("armed")) { clearTimeout(btn._t); btn.classList.remove("armed"); btn.textContent = btn.dataset.label; run(); return; }
+    btn.dataset.label = btn.textContent; btn.classList.add("armed"); btn.textContent = label;
+    btn._t = setTimeout(() => { btn.classList.remove("armed"); btn.textContent = btn.dataset.label; }, 4000);
+  }
+  function botControls(b) {
+    if (holderKey) return "";
+    if (!canControl(b)) return `<div><h3>Controls</h3><div class="ctl-note">${stale(b.updated_at) ? "This bot isn’t reporting right now, so it can’t take commands." : "Controls need bot version 3.12 or later. This bot gets them at its next MT5 restart."}</div></div>`;
+    const paused = /paused from the dashboard/.test(b.state || ""), nOpen = (b.open || []).length, pend = pendingFor(b);
+    return `<div class="ctl"><h3>Controls</h3>
+      <div class="ctl-row">
+        ${paused ? `<button class="btn" type="button" data-act="resume">Resume</button>` : `<button class="btn warn" type="button" data-act="pause">Pause new trades</button>`}
+        <button class="btn destructive" type="button" data-act="close_all" ${nOpen ? "" : "disabled"}>Close ${nOpen > 1 ? "all " + nOpen + " trades" : nOpen ? "its trade" : "trades"}</button>
+      </div>
+      ${pend.length ? `<div class="pending"><span class="spin"></span>Waiting for the bot: ${esc(pend.map((p) => p.what).join(", "))}</div>` : ""}
+      <div class="ctl-note">${paused ? "Paused: it opens no new trades, but keeps managing open ones (stops, targets and its exit rules)." : "Pausing stops new trades only; open trades keep their stops and targets. It stays paused after an MT5 restart until you resume it."}</div></div>`;
+  }
+  function tradeControls(o) {
+    const b = o.botRef;
+    if (holderKey || !b) return "";
+    if (!canControl(b) || !o.ticket) return `<div><h3>Controls</h3><div class="ctl-note">Closing this trade or moving its stop from here needs bot version 3.12 or later.</div></div>`;
+    const d = digitsOf(o.openPrice, o.price, o.sl, o.tp), pend = pendingFor(b);
+    return `<div class="ctl"><h3>Controls</h3>
+      <form class="lvl-form" id="lvlForm" novalidate>
+        <label>Stop loss<input id="fSl" inputmode="decimal" autocomplete="off" placeholder="none" value="${+o.sl ? (+o.sl).toFixed(d) : ""}"></label>
+        <label>Take profit<input id="fTp" inputmode="decimal" autocomplete="off" placeholder="none" value="${+o.tp ? (+o.tp).toFixed(d) : ""}"></label>
+        <div class="err" id="fErr" role="alert"></div>
+      </form>
+      <div class="ctl-row">
+        <button class="btn" type="button" data-act="breakeven">Stop to entry</button>
+        <button class="btn" type="button" data-act="modify">Save stop &amp; target</button>
+      </div>
+      <div class="ctl-row"><button class="btn destructive" type="button" data-act="close_trade">Close this trade</button></div>
+      ${pend.length ? `<div class="pending"><span class="spin"></span>Waiting for the bot: ${esc(pend.map((p) => p.what).join(", "))}</div>` : ""}
+      <div class="ctl-note">Now ${px(o.price, d)}. A ${o.side === "sell" ? "sell’s stop must be above and its target below" : "buy’s stop must be below and its target above"} the price.</div></div>`;
+  }
+  // checks the levels the same way the bot does, so mistakes show here instead of a refusal later
+  function readLevels(o) {
+    const parse = (id) => { const v = $(id).value.trim().replace(",", "."); return v === "" ? 0 : +v; };
+    const sl = parse("fSl"), tp = parse("fTp"), now = +o.price, buy = o.side !== "sell";
+    if (!isFinite(sl) || !isFinite(tp) || sl < 0 || tp < 0) return { err: "Enter prices as numbers, or leave a box empty for none." };
+    if (sl && (buy ? sl >= now : sl <= now)) return { err: `The stop must be ${buy ? "below" : "above"} the price now (${o.price}).` };
+    if (tp && (buy ? tp <= now : tp >= now)) return { err: `The target must be ${buy ? "above" : "below"} the price now (${o.price}).` };
+    return { sl, tp };
+  }
+  $("sheet").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-act]"); if (!btn || !sheetFor) return;
+    const act = btn.dataset.act, ref = sheetFor.ref;
+    if (sheetFor.kind === "bot") {
+      if (act === "pause") sendCmd(ref, "pause", {}, "pause");
+      else if (act === "resume") sendCmd(ref, "resume", {}, "resume");
+      else if (act === "close_all") armed(btn, "Tap again to close", () => sendCmd(ref, "close_all", {}, "close all trades"));
+      return;
+    }
+    const o = ref, b = o.botRef;
+    if (act === "close_trade") armed(btn, `Tap again to close (${o.pl >= 0 ? "+" : "−"}${fmt(o.pl)})`, () => sendCmd(b, "close_trade", { ticket: o.ticket }, `close ${o.symbol}`));
+    else if (act === "breakeven") {
+      const r = readLevels(o); if (r.err && !/stop/.test(r.err)) { $("fErr").textContent = r.err; return; }
+      const buy = o.side !== "sell", ok = buy ? +o.openPrice < +o.price : +o.openPrice > +o.price;
+      if (!ok) { $("fErr").textContent = "The trade isn’t in profit, so a stop at the entry would close it at once."; return; }
+      $("fSl").value = o.openPrice; $("fErr").textContent = "";
+      sendCmd(b, "modify", { ticket: o.ticket, sl: +o.openPrice, tp: r.tp ?? (+o.tp || 0) }, `stop to entry on ${o.symbol}`);
+    } else if (act === "modify") {
+      const r = readLevels(o); $("fErr").textContent = r.err || "";
+      if (r.err) return;
+      const go = () => sendCmd(b, "modify", { ticket: o.ticket, sl: r.sl, tp: r.tp }, `new stop/target on ${o.symbol}`);
+      if (!r.sl && +o.sl) armed(btn, "No stop loss? Tap again", go); else go();
+    }
+  });
+  $("sheet").addEventListener("submit", (e) => e.preventDefault());
 
   const sheet = $("sheet");
   function openSheet(kind, ref) {
@@ -755,7 +897,13 @@
     if (!sheet.open || !sheetFor) return;
     const { kind, ref } = sheetFor;
     if (kind === "bot") { const nb = data.bots.find((x) => x.magic == ref.magic && x.login == ref.login && x.server === ref.server); if (nb) botSheet((sheetFor.ref = nb)); }
-    else if (kind === "open") { const no = openList.find((o) => o.symbol === ref.symbol && o.openTime === ref.openTime && o.botRef?.magic == ref.botRef?.magic); if (no) tradeSheet((sheetFor.ref = no), true); }
+    else if (kind === "open") {
+      const no = openList.find((o) => o.symbol === ref.symbol && o.openTime === ref.openTime && o.botRef?.magic == ref.botRef?.magic);
+      if (!no) return; // closed meanwhile: leave the last view up
+      const typing = document.activeElement?.closest?.("#lvlForm"), keep = typing ? [$("fSl").value, $("fTp").value] : null;
+      tradeSheet((sheetFor.ref = no), true);
+      if (keep) { $("fSl").value = keep[0]; $("fTp").value = keep[1]; }
+    }
   }
   $("shClose").addEventListener("click", closeSheet);
   sheet.addEventListener("cancel", (e) => { e.preventDefault(); closeSheet(); });
