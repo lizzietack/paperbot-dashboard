@@ -313,6 +313,11 @@
   .switch[aria-checked="true"]::after { transform: translateX(20px); }
   .switch:disabled { opacity: .5; cursor: default; }
   .switch:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .switch.sm { width: 44px; height: 27px; }
+  .switch.sm::after { width: 23px; height: 23px; }
+  .switch.sm[aria-checked="true"]::after { transform: translateX(17px); }
+  .botsw { display: inline-flex; align-items: center; gap: 8px; font-size: .8125rem; font-weight: 600; color: var(--green); cursor: pointer; }
+  .botsw.off { color: var(--label-2); }
   .acct.halted { box-shadow: 0 0 0 2px var(--red-dot), var(--shadow); }
 
   /* toast */
@@ -928,10 +933,10 @@
   const isPaused = (b) => /paused from the dashboard/.test(b.state || "");
   function quickBtn(b, i) {
     if (!canControl(b) || /^switched off/.test(b.state || "")) return "";
-    if (acctHalted(b)) return `<span class="ctl-note">Trading off</span>`;
-    const waiting = pendingFor(b).length ? '<span class="spin"></span>' : "";
-    return isPaused(b) ? `<button class="btn qbtn resume" type="button" data-q="resume" data-i="${i}" aria-label="Resume ${esc(b.label)}">${waiting}Resume</button>`
-      : `<button class="btn qbtn pause" type="button" data-q="pause" data-i="${i}" aria-label="Pause new trades on ${esc(b.label)}">${waiting}Pause</button>`;
+    const on = !isPaused(b) && !acctHalted(b), waiting = pendingFor(b).length > 0;
+    const label = acctHalted(b) ? "Trading off" : waiting ? "Sending…" : on ? "On" : "Off";
+    return `<label class="botsw${on ? "" : " off"}"><span>${label}</span><button class="switch sm" type="button" role="switch" aria-checked="${on}"
+      aria-label="${esc(b.label)} trading" data-q="toggle" data-i="${i}" ${acctHalted(b) || waiting ? "disabled" : ""}></button></label>`;
   }
   function renderBotsCtl() {
     const el = $("botsCtl"); if (!el) return;
@@ -946,7 +951,7 @@
     const btn = e.target.closest("[data-q]"); if (!btn || !data || holderKey) return;
     e.stopPropagation();
     const q = btn.dataset.q, ctl = data.bots.filter((b) => canControl(b) && !/^switched off/.test(b.state || ""));
-    if (q === "pause" || q === "resume") { const b = data.bots[+btn.dataset.i]; if (b) sendCmd(b, q, {}, q); }
+    if (q === "toggle") { const b = data.bots[+btn.dataset.i]; if (b && !acctHalted(b)) { const c = isPaused(b) ? "resume" : "pause"; btn.setAttribute("aria-checked", String(c === "resume")); sendCmd(b, c, {}, c === "resume" ? "switched on" : "switched off"); } }
     else if (q === "resume_all") sendAll(ctl.filter(isPaused), "resume", "resume");
     else if (q === "pause_all") {
       const run = ctl.filter((b) => !isPaused(b));
