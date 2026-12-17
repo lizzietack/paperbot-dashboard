@@ -133,6 +133,21 @@
   .tip.show { opacity: 1; transform: none; }
   .tip b { font-size: .9375rem; font-weight: 600; }
 
+  .panel { overflow: hidden; }
+  .fold + .fold { border-top: .5px solid var(--sep); }
+  .fold.hidden { display: none; }
+  .fold-h { appearance: none; border: 0; background: none; color: inherit; font: inherit; width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 18px; cursor: pointer; text-align: left; }
+  .fold-h:hover { background: color-mix(in srgb, var(--fill) 50%, transparent); }
+  .fold-h .fi { font-size: 1.125rem; width: 1.5em; text-align: center; flex: none; }
+  .fold-h .ft { display: grid; min-width: 0; flex: 1; }
+  .fold-h .fn { font-weight: 600; font-size: 1rem; letter-spacing: -.01em; }
+  .fold-h .fs { font-size: .8125rem; color: var(--label-2); letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fold-h .fc { font-size: .875rem; color: var(--label-2); font-variant-numeric: tabular-nums; flex: none; }
+  .fold-h .chev { font-size: 1.375rem; color: var(--label-2); transition: transform .25s var(--spring); flex: none; line-height: 1; }
+  .fold-h[aria-expanded="true"] .chev { transform: rotate(90deg); }
+  .fold-b { border-top: .5px solid var(--sep); }
+  .fold-tools { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 18px 0; }
+  .fold-tools .field.compact { width: auto; }
   /* bots */
   .bots { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
   .bot { padding: 16px 18px; display: grid; gap: 10px; }
@@ -489,14 +504,43 @@
       <div class="accounts" id="accounts"></div>
     </section>
 
-    <section aria-labelledby="h-act">
-      <div class="group-h"><h2 id="h-act">Live Activity</h2><span class="hint" id="actHint">trades and blocked signals, as they happen</span><span class="spacer"></span>
-        <div class="segmented" id="actFilter" role="group" aria-label="Activity filter">
-          <span class="thumb"></span>
-          <button type="button" data-f="all" aria-pressed="true">All</button>
-          <button type="button" data-f="trades" aria-pressed="false">Trades</button>
-        </div></div>
-      <div class="card"><ul class="feed" id="feed" aria-live="polite"></ul><div class="feed-foot hidden" id="feedFoot"><button class="btn" id="feedMore" type="button">Show More</button></div></div>
+    <section aria-labelledby="h-panel" id="panelSection">
+      <div class="group-h"><h2 id="h-panel">Activity &amp; Records</h2><span class="hint">tap a folder to open it</span></div>
+      <div class="card panel">
+        <div class="fold" data-fold="act">
+          <button class="fold-h" type="button" aria-expanded="false" aria-controls="fb-act"><span class="fi" aria-hidden="true">⚡</span><span class="ft"><span class="fn">Live Activity</span><span class="fs" id="actHint">trades and blocked signals, as they happen</span></span><span class="fc" id="actCount"></span><span class="chev" aria-hidden="true">›</span></button>
+          <div class="fold-b" id="fb-act" hidden>
+            <div class="fold-tools"><div class="segmented" id="actFilter" role="group" aria-label="Activity filter">
+              <span class="thumb"></span>
+              <button type="button" data-f="all" aria-pressed="true">All</button>
+              <button type="button" data-f="trades" aria-pressed="false">Trades</button>
+            </div></div>
+            <div><ul class="feed" id="feed" aria-live="polite"></ul><div class="feed-foot hidden" id="feedFoot"><button class="btn" id="feedMore" type="button">Show More</button></div></div>
+          </div>
+        </div>
+        <div class="fold" data-fold="closed">
+          <button class="fold-h" type="button" aria-expanded="false" aria-controls="fb-closed"><span class="fi" aria-hidden="true">✓</span><span class="ft"><span class="fn">Closed Trades</span><span class="fs">latest 100</span></span><span class="fc" id="closedCount"></span><span class="chev" aria-hidden="true">›</span></button>
+          <div class="fold-b" id="fb-closed" hidden>
+            <div class="fold-tools"><select id="closedBot" class="field compact" aria-label="Filter closed trades by bot"><option value="">All bots</option></select></div>
+            <div class="list"><table id="closed"></table></div>
+          </div>
+        </div>
+        <div class="fold hidden" data-fold="lic" id="licSection">
+          <button class="fold-h" type="button" aria-expanded="false" aria-controls="fb-lic"><span class="fi" aria-hidden="true">🔑</span><span class="ft"><span class="fn">Licenses</span><span class="fs">one key per person · binds to the first MT5 account(s) it runs on</span></span><span class="fc" id="licCount"></span><span class="chev" aria-hidden="true">›</span></button>
+          <div class="fold-b" id="fb-lic" hidden>
+            <div>
+        <form class="newlic" id="newLic">
+          <label>Name<input class="field" name="holder" placeholder="Who is it for?" required maxlength="100"></label>
+          <label>Accounts<input class="field" name="max" type="number" min="1" max="50" value="1"></label>
+          <label>Allowed on<select class="field" name="live"><option value="1">Demo + real</option><option value="0">Demo only</option></select></label>
+          <label>Expires<input class="field" name="expires" type="date"></label>
+          <button class="btn filled" type="submit">Create Key</button>
+        </form>
+        <div class="list"><table id="licenses"></table></div>
+      </div>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section aria-labelledby="h-eq">
@@ -528,25 +572,6 @@
       <div class="card list"><table id="open"></table></div>
     </section>
 
-    <section aria-labelledby="h-closed">
-      <div class="group-h"><h2 id="h-closed">Closed Trades</h2><span class="hint">latest 100</span><span class="spacer"></span>
-        <select id="closedBot" class="field compact" aria-label="Filter closed trades by bot"><option value="">All bots</option></select></div>
-      <div class="card list"><table id="closed"></table></div>
-    </section>
-
-    <section id="licSection" class="hidden" aria-labelledby="h-lic">
-      <div class="group-h"><h2 id="h-lic">Licenses</h2><span class="hint">one key per person · binds to the first MT5 account(s) it runs on</span></div>
-      <div class="card">
-        <form class="newlic" id="newLic">
-          <label>Name<input class="field" name="holder" placeholder="Who is it for?" required maxlength="100"></label>
-          <label>Accounts<input class="field" name="max" type="number" min="1" max="50" value="1"></label>
-          <label>Allowed on<select class="field" name="live"><option value="1">Demo + real</option><option value="0">Demo only</option></select></label>
-          <label>Expires<input class="field" name="expires" type="date"></label>
-          <button class="btn filled" type="submit">Create Key</button>
-        </form>
-        <div class="list"><table id="licenses"></table></div>
-      </div>
-    </section>
   </main>
   <div id="toasts" aria-live="polite"></div>
   <dialog class="sheet" id="sheet" aria-labelledby="shTitle">
@@ -723,6 +748,7 @@
     for (const e of data.events || []) seenEvents.add(evKey(e));
     $("feedFoot").classList.toggle("hidden", evs.length <= feedLimit);
     placeSeg("actFilter", (b) => b.dataset.f === actFilter);
+    const last = (data.events || [])[0]; $("actCount").textContent = last ? evAgo(last.ts) : "";
   }
   setInterval(() => document.querySelectorAll("#feed time").forEach((t) => (t.textContent = evAgo(t.getAttribute("datetime")))), 5000);
   $("actFilter").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b || !data) return; actFilter = b.dataset.f; renderFeed(); });
@@ -764,6 +790,7 @@
       rows.map((t, i) => `<tr class="tap" tabindex="0" role="button" data-closed="${i}" aria-label="Details for ${esc(t.side)} ${esc(t.symbol)}"><td><span class="side ${t.side === "sell" ? "sell" : "buy"}">${esc(t.side)}</span> ${esc(t.symbol)}<span class="sub">${esc(label(t))}</span></td><td class="opt">${when(t.close_time)}</td><td class="num opt">${esc(t.lots)}</td>
         <td class="num opt">${esc(t.open_price)}</td><td class="num opt">${esc(t.close_price)}</td><td class="opt muted">${esc(t.exit)}</td><td class="num">${signed(t.pl)}<span class="sub m-sub">${when(t.close_time)}</span></td></tr>`),
       "No closed trades yet.");
+    $("closedCount").textContent = rows.length ? rows.length + (!f && rows.length >= 100 ? "+" : "") : "";
   }
 
   // ---------- detail sheet ----------
@@ -1186,6 +1213,19 @@
     for (const el of [head, grab]) { el.addEventListener("pointerdown", down); el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up); }
   })();
 
+  // folding panels (Activity & Records)
+  function setFold(f, open) {
+    const el = document.querySelector(`.fold[data-fold="${f}"]`); if (!el) return;
+    el.querySelector(".fold-h").setAttribute("aria-expanded", String(open));
+    el.querySelector(".fold-b").hidden = !open;
+    localStorage.setItem("pb_fold_" + f, open ? "1" : "0");
+    if (open && f === "act" && data) renderFeed();
+  }
+  document.querySelectorAll(".fold").forEach((el) => {
+    const f = el.dataset.fold;
+    el.querySelector(".fold-h").addEventListener("click", () => setFold(f, el.querySelector(".fold-b").hidden));
+    if (localStorage.getItem("pb_fold_" + f) === "1") setFold(f, true);
+  });
   // segmented range control
   function placeSeg(id, isOn) {
     const seg = $(id), btns = [...seg.querySelectorAll("button")], i = Math.max(0, btns.findIndex(isOn));
@@ -1253,6 +1293,7 @@
 
   function renderLicenses() {
     const { licenses, accounts } = data;
+    $("licCount").textContent = licenses.length || "";
     const base = location.href.split("#")[0];
     table($("licenses"), [["Name"], ["Key", 0, 1], ["Accounts"], ["Allowed on", 0, 1], ["Expires", 0, 1], ["Last report", 0, 1], ["Status"], [""]],
       licenses.map((l) => {
