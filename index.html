@@ -136,6 +136,14 @@
   /* bots */
   .bots { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
   .bot { padding: 16px 18px; display: grid; gap: 10px; }
+  .folder { margin-top: 14px; }
+  .folder-h { display: flex; align-items: center; gap: 12px; padding: 12px 18px; }
+  .folder-h .ico { font-size: 1.25rem; line-height: 1; }
+  .folder-h .t { font-weight: 600; font-size: 1rem; letter-spacing: -.01em; }
+  .folder-h .s { font-size: .8125rem; color: var(--label-2); letter-spacing: 0; margin-top: 1px; }
+  .folder-h .spacer { flex: 1; }
+  .folder .bots { margin-top: 14px; }
+  .folder .bot { opacity: .78; }
   .bot .top { display: flex; align-items: flex-start; gap: 10px; }
   .bot .name { font-weight: 600; font-size: 1.0625rem; letter-spacing: -.02em; line-height: 1.25; }
   .bot .meta { font-size: .8125rem; color: var(--label-2); letter-spacing: 0; margin-top: 2px; }
@@ -512,6 +520,7 @@
     <section aria-labelledby="h-bots">
       <div class="group-h"><h2 id="h-bots">Bots</h2><span class="hint" id="botsHint"></span><span class="spacer"></span><div class="qbtns" id="botsCtl"></div></div>
       <div class="bots" id="bots"></div>
+      <div class="folder" id="stoppedFolder"></div>
     </section>
 
     <section aria-labelledby="h-open">
@@ -649,7 +658,8 @@
     // bots as cards
     const running = bots.filter((b) => stateClass(b) === "run").length;
     $("botsHint").textContent = bots.length ? `${running} of ${bots.length} running` : "";
-    $("bots").innerHTML = bots.length ? bots.map((b, i) => {
+    const isStopped = (b) => /paused from the dashboard/.test(b.state || "") || /^switched off/.test(b.state || "");
+    const botCard = (b, i) => {
       const t = b.totals || {}, wr = t.closed ? Math.round(100 * t.won / t.closed) + "%" : "–", syms = b.symbols || [];
       return `<article class="card bot tap${appear}" style="animation-delay:${80 + i * 25}ms" tabindex="0" role="button" data-bot="${i}" aria-label="Details for ${esc(b.label)}">
         <div class="top">
@@ -666,7 +676,17 @@
         </div>
         <div class="foot-row"><div class="more">${(b.open || []).length ? (b.open.length + " open trade" + (b.open.length > 1 ? "s" : "") + " · ") : ""}Details ›</div>${quickBtn(b, i)}</div>
       </article>`;
-    }).join("") : `<div class="card pad muted">No bots yet.</div>`;
+    };
+    const idx = bots.map((b, i) => i), act = idx.filter((i) => !isStopped(bots[i])), stp = idx.filter((i) => isStopped(bots[i]));
+    const showStopped = localStorage.getItem("pb_show_stopped") === "1";
+    $("bots").innerHTML = !bots.length ? `<div class="card pad muted">No bots yet.</div>`
+      : act.length ? act.map((i) => botCard(bots[i], i)).join("") : `<div class="card pad muted">No bots running. Stopped bots are in the folder below.</div>`;
+    $("stoppedFolder").innerHTML = stp.length ? `<div class="card folder-h">
+        <span class="ico" aria-hidden="true">🗂</span>
+        <div><div class="t">Stopped bots · ${stp.length}</div><div class="s">${esc(stp.map((i) => bots[i].label).join(", "))}</div></div>
+        <span class="spacer"></span>
+        <label class="botsw${showStopped ? "" : " off"}"><span>${showStopped ? "Shown" : "Hidden"}</span><button class="switch sm" type="button" role="switch" id="stoppedSw" aria-checked="${showStopped}" aria-label="Show stopped bots on the dashboard"></button></label>
+      </div>${showStopped ? `<div class="bots">${stp.map((i) => botCard(bots[i], i)).join("")}</div>` : ""}` : "";
     renderBotsCtl();
 
     const open = openList = bots.flatMap((b) => (b.open || []).map((o) => ({ ...o, bot: b.label, login: b.login, botRef: b })));
@@ -969,6 +989,12 @@
     return `<label class="botsw${on ? "" : " off"}"><span>${label}</span><button class="switch sm" type="button" role="switch" aria-checked="${on}"
       aria-label="${esc(b.label)} trading" data-q="toggle" data-i="${i}" ${acctHalted(b) || waiting ? "disabled" : ""}></button></label>`;
   }
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest("#stoppedSw")) return;
+    e.stopPropagation();
+    localStorage.setItem("pb_show_stopped", localStorage.getItem("pb_show_stopped") === "1" ? "0" : "1");
+    if (data) render();
+  });
   function renderBotsCtl() {
     const el = $("botsCtl"); if (!el) return;
     el.innerHTML = ""; reapplyArmed(); return; // the account's Trading switch does this now
