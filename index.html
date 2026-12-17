@@ -808,10 +808,22 @@
   }, 4000);
   const pendingFor = (b) => [...pendingCmds.values()].filter((p) => p.key === botKey(b));
   // two-step button for anything that closes trades or removes protection
+  // The armed state is kept here, not on the button: the sheet redraws whenever a bot reports,
+  // and a redraw must not undo the first tap.
+  let arm = null; // { act, label, until }
   function armed(btn, label, run) {
-    if (btn.classList.contains("armed")) { clearTimeout(btn._t); btn.classList.remove("armed"); btn.textContent = btn.dataset.label; run(); return; }
-    btn.dataset.label = btn.textContent; btn.classList.add("armed"); btn.textContent = label;
-    btn._t = setTimeout(() => { btn.classList.remove("armed"); btn.textContent = btn.dataset.label; }, 4000);
+    const act = btn.dataset.act;
+    if (arm && arm.act === act && Date.now() < arm.until) { arm = null; reapplyArmed(); run(); return; }
+    arm = { act, label, until: Date.now() + 6000 };
+    reapplyArmed();
+    setTimeout(() => { if (arm && Date.now() >= arm.until) { arm = null; reapplyArmed(); } }, 6050);
+  }
+  function reapplyArmed() {
+    for (const b of document.querySelectorAll("#shBody [data-act]")) {
+      if (!b.dataset.label) b.dataset.label = b.textContent;
+      const on = !!arm && arm.act === b.dataset.act && Date.now() < arm.until;
+      b.classList.toggle("armed", on); b.textContent = on ? arm.label : b.dataset.label;
+    }
   }
   function botControls(b) {
     if (holderKey) return "";
@@ -882,7 +894,9 @@
   const sheet = $("sheet");
   function openSheet(kind, ref) {
     sheetFor = { kind, ref };
+    arm = null;
     if (kind === "bot") botSheet(ref); else tradeSheet(ref, kind === "open");
+    reapplyArmed();
     $("shBody").scrollTop = 0;
     if (!sheet.open) { sheet.classList.remove("closing"); sheet.style.transform = ""; sheet.showModal(); }
   }
@@ -893,8 +907,14 @@
     setTimeout(() => { sheet.close(); sheet.classList.remove("closing"); sheet.style.transform = ""; sheetFor = null; }, reduce ? 0 : 210);
   }
   // keep an open sheet current when new data arrives
+  // a redraw between press and release would swallow the tap: wait until the finger/mouse is up
+  let pressing = false, missedRedraw = false;
+  sheet.addEventListener("pointerdown", () => (pressing = true));
+  addEventListener("pointerup", () => { if (!pressing) return; setTimeout(() => { pressing = false; if (missedRedraw) { missedRedraw = false; refreshSheet(); } }, 50); });
+  addEventListener("pointercancel", () => (pressing = false));
   function refreshSheet() {
     if (!sheet.open || !sheetFor) return;
+    if (pressing) { missedRedraw = true; return; }
     const { kind, ref } = sheetFor;
     if (kind === "bot") { const nb = data.bots.find((x) => x.magic == ref.magic && x.login == ref.login && x.server === ref.server); if (nb) botSheet((sheetFor.ref = nb)); }
     else if (kind === "open") {
@@ -904,6 +924,7 @@
       tradeSheet((sheetFor.ref = no), true);
       if (keep) { $("fSl").value = keep[0]; $("fTp").value = keep[1]; }
     }
+    reapplyArmed();
   }
   $("shClose").addEventListener("click", closeSheet);
   sheet.addEventListener("cancel", (e) => { e.preventDefault(); closeSheet(); });
