@@ -2,11 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PaperBot Dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PaperBot">
+<title>PaperBot</title>
 <script>
-  // Fill these two in after the Supabase project exists (both are safe to publish:
-  // the publishable key only allows what the database's RLS policies allow).
+  // Both values are safe to publish: the publishable key only allows what the database's RLS policies allow.
   window.PB_CONFIG = {
     supabaseUrl: "https://izayqguxmvcdjvmmdxrh.supabase.co",
     publishableKey: "sb_publishable_w4yub7E-YdWnUe4UbIZEag_R8UPb92x",
@@ -15,112 +20,273 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"
         integrity="sha384-2zrRDgDHSYB/GN3nFW3fsZXoxEhKIr3N2h63Tc6DEOB9JJdFIu8xMJT2Cph/gBil" crossorigin="anonymous"></script>
 <style>
+  /* Apple system colors (iOS/macOS), light first, dark below */
   :root {
-    --bg: #111111; --surface: #191919; --surface-2: #222222; --line: #2e2e2e;
-    --text: #ececec; --muted: #9a9a9a; --accent: #338ced;
-    --up: #53c556; --down: #ef6a6b; --warn: #e5a23a;
-    --radius: 10px;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --bg: #f2f2f7; --card: #ffffff; --fill: rgba(118,118,128,.12); --fill-2: rgba(118,118,128,.2);
+    --sep: rgba(60,60,67,.18); --label: #000; --label-2: rgba(60,60,67,.6); --label-3: rgba(60,60,67,.3);
+    --blue: #007aff; --green: #248a3d; --green-dot: #34c759; --red: #d70015; --red-dot: #ff3b30; --orange: #c93400; --orange-dot: #ff9500;
+    --bar: rgba(242,242,247,.72); --material: rgba(255,255,255,.78);
+    --shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.06);
+    --r-lg: 22px; --r-md: 14px; --r-sm: 10px;
+    --spring: cubic-bezier(.2,.9,.25,1);
+    font: 100%/1.47 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #000; --card: #1c1c1e; --fill: rgba(118,118,128,.24); --fill-2: rgba(118,118,128,.32);
+      --sep: rgba(84,84,88,.6); --label: #fff; --label-2: rgba(235,235,245,.6); --label-3: rgba(235,235,245,.3);
+      --blue: #0a84ff; --green: #30d158; --green-dot: #30d158; --red: #ff453a; --red-dot: #ff453a; --orange: #ff9f0a; --orange-dot: #ff9f0a;
+      --bar: rgba(0,0,0,.68); --material: rgba(44,44,46,.82);
+      --shadow: none;
+    }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font-size: 14px; }
-  header { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 5; }
-  header h1 { font-size: 16px; margin: 0; font-weight: 600; }
-  header .spacer { flex: 1; }
-  header .who { color: var(--muted); font-size: 13px; }
-  main { padding: 20px; max-width: 1280px; margin: 0 auto; display: grid; gap: 20px; }
-  section { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; min-width: 0; }
-  section h2 { font-size: 14px; margin: 0 0 12px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
-  section h2 .hint { color: var(--muted); font-weight: 400; font-size: 12px; }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
-  .tile { background: var(--surface-2); border-radius: 8px; padding: 12px; }
-  .tile .k { color: var(--muted); font-size: 12px; }
-  .tile .v { font-size: 22px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; }
-  .tile .s { color: var(--muted); font-size: 12px; margin-top: 2px; }
-  .table-wrap { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  th { color: var(--muted); font-weight: 500; font-size: 12px; }
-  td.num, th.num { text-align: right; }
-  tr:last-child td { border-bottom: none; }
-  .up { color: var(--up); } .down { color: var(--down); } .muted { color: var(--muted); }
-  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; background: var(--surface-2); }
-  .pill.run::before { content: "● "; color: var(--up); }
-  .pill.stop::before { content: "■ "; color: var(--down); }
-  .pill.pause::before { content: "❚❚ "; color: var(--warn); }
-  .pill.stale::before { content: "⚠ "; color: var(--warn); }
-  button, select, input { font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }
-  button { cursor: pointer; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  button:disabled { opacity: .5; cursor: default; }
-  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .login { max-width: 360px; margin: 12vh auto; display: grid; gap: 10px; }
-  .login h1 { font-size: 20px; margin: 0 0 6px; }
-  .err { color: var(--down); min-height: 1.2em; }
-  .chart { position: relative; height: 220px; }
-  .chart svg { width: 100%; height: 100%; display: block; }
-  .tip { position: absolute; pointer-events: none; background: #000; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 12px; white-space: nowrap; display: none; }
-  .key { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
-  .empty { color: var(--muted); padding: 12px 0; }
-  form.newlic { display: grid; grid-template-columns: 2fr 1fr 1fr 1.2fr auto; gap: 8px; margin-bottom: 12px; }
-  @media (max-width: 760px) { form.newlic { grid-template-columns: 1fr 1fr; } main { padding: 12px; } }
+  html { background: var(--bg); }
+  body { margin: 0; color: var(--label); background: var(--bg); font-size: 1.0625rem; letter-spacing: -.01em; }
   .hidden { display: none !important; }
+  .num, .tnum { font-variant-numeric: tabular-nums; }
+  .up { color: var(--green); } .down { color: var(--red); } .muted { color: var(--label-2); }
+
+  /* ---------- translucent navigation bar ---------- */
+  .navbar { position: sticky; top: 0; z-index: 10; padding: calc(env(safe-area-inset-top) + 10px) max(20px, env(safe-area-inset-right)) 10px max(20px, env(safe-area-inset-left));
+    display: flex; align-items: center; gap: 12px; background: var(--bar);
+    -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+    box-shadow: 0 .5px 0 transparent; transition: box-shadow .2s ease; }
+  .navbar.scrolled { box-shadow: 0 .5px 0 var(--sep); }
+  .navbar .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 1.0625rem; letter-spacing: -.02em; }
+  .navbar .spacer { flex: 1; }
+  .navbar .status { font-size: .8125rem; color: var(--label-2); letter-spacing: 0; }
+  .appicon { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; color: #fff;
+    background: linear-gradient(160deg, #34c759, #0a7d3b); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.25); flex: none; }
+  .appicon svg { width: 16px; height: 16px; }
+
+  /* ---------- controls ---------- */
+  button, select, input { font: inherit; letter-spacing: -.01em; color: var(--label); }
+  .btn { appearance: none; border: 0; border-radius: 999px; padding: 7px 14px; font-size: .9375rem; font-weight: 500; cursor: pointer;
+    background: var(--fill); color: var(--blue); transition: transform .1s ease-out, background-color .15s ease, opacity .15s ease; -webkit-tap-highlight-color: transparent; }
+  .btn:active { transform: scale(.97); background: var(--fill-2); }
+  .btn.filled { background: var(--blue); color: #fff; }
+  .btn.filled:active { opacity: .85; }
+  .btn.destructive { color: var(--red); }
+  .btn.plain { background: none; padding: 7px 6px; }
+  .btn.icon { width: 34px; height: 34px; padding: 0; display: inline-grid; place-items: center; }
+  .btn.icon svg { width: 18px; height: 18px; }
+  .btn:disabled { opacity: .4; cursor: default; transform: none; }
+  :focus-visible { outline: 3px solid color-mix(in srgb, var(--blue) 60%, transparent); outline-offset: 2px; border-radius: 8px; }
+  .field { appearance: none; width: 100%; border: 0; border-radius: var(--r-sm); background: var(--fill); padding: 11px 14px; font-size: 1.0625rem; }
+  select.field { padding-right: 34px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238e8e93' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center; }
+  select.compact { width: auto; padding: 6px 30px 6px 12px; font-size: .9375rem; border-radius: 999px; background-position: right 10px center; }
+
+  /* segmented control */
+  .segmented { position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--fill); border-radius: 9px; padding: 2px; }
+  .segmented button { position: relative; z-index: 1; border: 0; background: none; padding: 5px 14px; font-size: .8125rem; font-weight: 500; letter-spacing: 0; cursor: pointer; border-radius: 7px; transition: transform .1s ease-out; }
+  .segmented button:active { transform: scale(.95); }
+  .segmented .thumb { position: absolute; z-index: 0; top: 2px; bottom: 2px; left: 2px; border-radius: 7px; background: var(--card);
+    box-shadow: 0 3px 8px rgba(0,0,0,.12), 0 3px 1px rgba(0,0,0,.04); transition: transform .35s var(--spring); }
+  @media (prefers-color-scheme: dark) { .segmented .thumb { background: #636366; } }
+
+  /* ---------- layout ---------- */
+  main { max-width: 1180px; margin: 0 auto; padding: 8px max(20px, env(safe-area-inset-left)) calc(40px + env(safe-area-inset-bottom)); display: grid; gap: 28px; }
+  .largetitle { font-size: 2.125rem; line-height: 1.1; font-weight: 700; letter-spacing: -.025em; margin: 8px 0 0; }
+  .subtitle { color: var(--label-2); font-size: .9375rem; margin-top: 4px; letter-spacing: -.005em; }
+  .group-h { display: flex; align-items: baseline; gap: 10px; margin: 0 4px 10px; }
+  .group-h h2 { font-size: 1.375rem; line-height: 1.2; font-weight: 700; letter-spacing: -.02em; margin: 0; }
+  .group-h .hint { color: var(--label-2); font-size: .8125rem; letter-spacing: 0; }
+  .group-h .spacer { flex: 1; }
+  .card { background: var(--card); border-radius: var(--r-lg); box-shadow: var(--shadow); min-width: 0; }
+  .pad { padding: 18px 20px; }
+
+  /* hero account cards */
+  .accounts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  .acct .eyebrow { display: flex; gap: 8px; align-items: center; font-size: .8125rem; color: var(--label-2); letter-spacing: 0; flex-wrap: wrap; }
+  .badge { font-size: .6875rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; padding: 2px 7px; border-radius: 6px; background: var(--fill); color: var(--label-2); }
+  .badge.real { background: color-mix(in srgb, var(--orange-dot) 18%, transparent); color: var(--orange); }
+  .acct .hero { font-size: clamp(2.25rem, 5vw, 3rem); font-weight: 700; line-height: 1.05; letter-spacing: -.03em; margin: 10px 0 2px; }
+  .acct .hero .cur { font-size: .45em; font-weight: 600; color: var(--label-2); letter-spacing: -.01em; margin-left: 4px; }
+  .acct .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; padding-top: 14px; border-top: .5px solid var(--sep); }
+  .stat .k { font-size: .75rem; color: var(--label-2); letter-spacing: 0; }
+  .stat .v { font-size: 1.0625rem; font-weight: 600; margin-top: 1px; }
+  .acct .foot { margin-top: 12px; font-size: .8125rem; color: var(--label-2); letter-spacing: 0; display: flex; align-items: center; gap: 6px; }
+
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; background: var(--label-3); }
+  .dot.run { background: var(--green-dot); box-shadow: 0 0 0 3px color-mix(in srgb, var(--green-dot) 22%, transparent); }
+  .dot.stop { background: var(--red-dot); } .dot.pause, .dot.stale { background: var(--orange-dot); }
+
+  /* chart */
+  .chart { position: relative; height: 260px; margin-top: 6px; }
+  .chart svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .chart .grid line { stroke: var(--sep); stroke-width: .5; }
+  .chart .axis { fill: var(--label-2); font-size: 11px; letter-spacing: 0; }
+  .chart .line { stroke: var(--blue); }
+  .chart .cross { stroke: var(--label-3); }
+  .chart .pt { fill: var(--blue); stroke: var(--card); }
+  .chart .empty { fill: var(--label-2); font-size: 14px; }
+  .chart-top { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+  .chart-top .big { font-size: 1.75rem; font-weight: 700; letter-spacing: -.025em; line-height: 1.1; }
+  .chart-top .chg { font-size: .9375rem; font-weight: 600; }
+  .tip { position: absolute; pointer-events: none; top: 0; left: 0; padding: 8px 11px; border-radius: 12px; font-size: .8125rem; letter-spacing: 0; white-space: nowrap;
+    background: var(--material); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
+    box-shadow: 0 6px 20px rgba(0,0,0,.18), inset 0 0 0 .5px var(--sep); opacity: 0; transform: scale(.96); transition: opacity .12s ease, transform .2s var(--spring); }
+  .tip.show { opacity: 1; transform: none; }
+  .tip b { font-size: .9375rem; font-weight: 600; }
+
+  /* bots */
+  .bots { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .bot { padding: 16px 18px; display: grid; gap: 10px; }
+  .bot .top { display: flex; align-items: flex-start; gap: 10px; }
+  .bot .name { font-weight: 600; font-size: 1.0625rem; letter-spacing: -.02em; line-height: 1.25; }
+  .bot .meta { font-size: .8125rem; color: var(--label-2); letter-spacing: 0; margin-top: 2px; }
+  .bot .today { margin-left: auto; text-align: right; }
+  .bot .today .v { font-size: 1.25rem; font-weight: 600; letter-spacing: -.02em; }
+  .bot .today .k { font-size: .6875rem; color: var(--label-2); letter-spacing: 0; text-transform: uppercase; }
+  .bot .state { display: flex; align-items: center; gap: 8px; font-size: .8125rem; color: var(--label-2); letter-spacing: 0; line-height: 1.35; }
+  .bot .state span:last-child { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .bot .figs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding-top: 10px; border-top: .5px solid var(--sep); }
+
+  /* lists (tables styled as inset grouped lists) */
+  .list { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table { width: 100%; border-collapse: collapse; font-size: .9375rem; }
+  th { text-align: left; font-size: .75rem; font-weight: 500; color: var(--label-2); letter-spacing: 0; padding: 12px 12px 8px; white-space: nowrap; }
+  td { padding: 11px 12px; white-space: nowrap; border-top: .5px solid var(--sep); }
+  th:first-child, td:first-child { padding-left: 20px; } th:last-child, td:last-child { padding-right: 20px; }
+  td.num, th.num { text-align: right; }
+  tbody tr { transition: background-color .15s ease; }
+  tbody tr:hover { background: color-mix(in srgb, var(--fill) 50%, transparent); }
+  td.empty { color: var(--label-2); padding: 22px 20px; border: 0; white-space: normal; }
+  .side { font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+  .side.buy { color: var(--green); } .side.sell { color: var(--red); }
+  .sub { display: block; font-size: .8125rem; color: var(--label-2); letter-spacing: 0; }
+  .key { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .8125rem; letter-spacing: 0; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; font-size: .8125rem; letter-spacing: 0; padding: 3px 9px; border-radius: 999px; background: var(--fill); }
+  .actions { display: flex; gap: 4px; flex-wrap: wrap; }
+  @media (max-width: 700px) { .opt { display: none; } }
+
+  /* licenses form */
+  form.newlic { display: grid; grid-template-columns: 2fr 1fr 1.3fr 1.3fr auto; gap: 10px; padding: 16px 20px; border-bottom: .5px solid var(--sep); align-items: end; }
+  form.newlic label { display: grid; gap: 5px; font-size: .75rem; color: var(--label-2); letter-spacing: 0; }
+  form.newlic .field { font-size: .9375rem; padding: 9px 12px; }
+  form.newlic .btn { padding: 9px 16px; }
+  @media (max-width: 760px) { form.newlic { grid-template-columns: 1fr 1fr; } form.newlic label:first-child, form.newlic .btn { grid-column: 1 / -1; } }
+
+  /* sign in */
+  .login { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
+  .login .card { width: 100%; max-width: 380px; padding: 32px 28px 26px; display: grid; gap: 12px; text-align: center; }
+  .login .appicon { width: 64px; height: 64px; border-radius: 15px; margin: 0 auto 6px; }
+  .login .appicon svg { width: 34px; height: 34px; }
+  .login h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: -.025em; margin: 0; line-height: 1.15; }
+  .login .muted { font-size: .9375rem; margin-bottom: 8px; }
+  .login .stack { display: grid; border-radius: var(--r-sm); overflow: hidden; background: var(--fill); }
+  .login .stack .field { border-radius: 0; background: none; }
+  .login .stack .field + .field { border-top: .5px solid var(--sep); }
+  .login .btn { padding: 12px; font-size: 1.0625rem; border-radius: 12px; margin-top: 6px; }
+  .err { color: var(--red); min-height: 1.3em; font-size: .9375rem; }
+
+  /* appear: content materializes once on first load */
+  .appear { animation: appear .5s var(--spring) both; }
+  @keyframes appear { from { opacity: 0; transform: translateY(8px) scale(.99); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: .01ms !important; animation: none !important; }
+    .btn:active, .segmented button:active { transform: none; }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .navbar { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 .5px 0 var(--sep); }
+    .tip { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  }
+  @media (prefers-contrast: more) {
+    :root { --sep: var(--label-2); }
+    .card { box-shadow: inset 0 0 0 1px var(--label-2); }
+    .navbar { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 17l5.5-5.5 4 4L21 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 7h6v6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.34 5.66" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
 <div id="login" class="login hidden">
-  <h1>PaperBot Dashboard</h1>
-  <div class="muted">Sign in with the account created for you in Supabase.</div>
-  <input id="email" type="email" placeholder="Email" autocomplete="username">
-  <input id="password" type="password" placeholder="Password" autocomplete="current-password">
-  <button id="signin" class="primary">Sign in</button>
-  <div id="loginErr" class="err" role="alert"></div>
+  <form class="card appear" id="loginForm">
+    <div class="appicon"><svg><use href="#i-chart"/></svg></div>
+    <h1>PaperBot</h1>
+    <div class="muted">Sign in to see your bots and trades.</div>
+    <div class="stack">
+      <input id="email" class="field" type="email" placeholder="Email" autocomplete="username" aria-label="Email" required>
+      <input id="password" class="field" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password" required>
+    </div>
+    <button id="signin" class="btn filled" type="submit">Sign In</button>
+    <div id="loginErr" class="err" role="alert"></div>
+  </form>
 </div>
 
 <div id="app" class="hidden">
-  <header>
-    <h1>PaperBot Dashboard</h1>
-    <span class="who" id="who"></span>
+  <header class="navbar" id="navbar">
+    <div class="brand"><span class="appicon"><svg><use href="#i-chart"/></svg></span>PaperBot</div>
     <span class="spacer"></span>
-    <span class="muted" id="updated" aria-live="polite"></span>
-    <button id="refresh">Refresh</button>
-    <button id="signout" class="hidden">Sign out</button>
+    <span class="status" id="updated" aria-live="polite"></span>
+    <button id="refresh" class="btn icon" aria-label="Refresh now" title="Refresh now"><svg><use href="#i-refresh"/></svg></button>
+    <button id="signout" class="btn hidden">Sign Out</button>
   </header>
   <main>
-    <section>
-      <h2>Accounts <span class="hint">updates every 30 seconds while MT5 runs</span></h2>
-      <div class="tiles" id="accounts"></div>
+    <div>
+      <h1 class="largetitle" id="greeting">Overview</h1>
+      <div class="subtitle" id="who"></div>
+    </div>
+
+    <section aria-labelledby="h-acc">
+      <div class="group-h"><h2 id="h-acc">Accounts</h2><span class="hint">live while MT5 runs · refreshes every 30 s</span></div>
+      <div class="accounts" id="accounts"></div>
     </section>
-    <section>
-      <h2>Equity <span class="hint">last 30 days, 5-minute steps</span>
-        <span class="spacer" style="flex:1"></span>
-        <select id="eqAccount" aria-label="Account for the equity chart"></select></h2>
-      <div class="chart" id="eqChart"><svg role="img" aria-label="Equity over time"></svg><div class="tip"></div></div>
+
+    <section aria-labelledby="h-eq">
+      <div class="group-h"><h2 id="h-eq">Equity</h2><span class="spacer"></span>
+        <select id="eqAccount" class="field compact" aria-label="Account for the equity chart"></select></div>
+      <div class="card pad">
+        <div class="chart-top">
+          <div><div class="big tnum" id="eqNow">–</div><div class="chg tnum" id="eqChg"></div></div>
+          <span class="spacer" style="flex:1"></span>
+          <div class="segmented" id="eqRange" role="group" aria-label="Chart range">
+            <span class="thumb"></span>
+            <button type="button" data-r="1" aria-pressed="false">1D</button>
+            <button type="button" data-r="7" aria-pressed="false">1W</button>
+            <button type="button" data-r="30" aria-pressed="true">1M</button>
+          </div>
+        </div>
+        <div class="chart" id="eqChart"><svg role="img" aria-label="Equity over time"></svg><div class="tip" role="status"></div></div>
+      </div>
     </section>
-    <section>
-      <h2>Bots</h2>
-      <div class="table-wrap"><table id="bots"></table></div>
+
+    <section aria-labelledby="h-bots">
+      <div class="group-h"><h2 id="h-bots">Bots</h2><span class="hint" id="botsHint"></span></div>
+      <div class="bots" id="bots"></div>
     </section>
-    <section>
-      <h2>Open trades</h2>
-      <div class="table-wrap"><table id="open"></table></div>
+
+    <section aria-labelledby="h-open">
+      <div class="group-h"><h2 id="h-open">Open Trades</h2></div>
+      <div class="card list"><table id="open"></table></div>
     </section>
-    <section>
-      <h2>Closed trades <span class="spacer" style="flex:1"></span>
-        <select id="closedBot" aria-label="Filter closed trades by bot"><option value="">All bots</option></select></h2>
-      <div class="table-wrap"><table id="closed"></table></div>
+
+    <section aria-labelledby="h-closed">
+      <div class="group-h"><h2 id="h-closed">Closed Trades</h2><span class="hint">latest 100</span><span class="spacer"></span>
+        <select id="closedBot" class="field compact" aria-label="Filter closed trades by bot"><option value="">All bots</option></select></div>
+      <div class="card list"><table id="closed"></table></div>
     </section>
-    <section id="licSection" class="hidden">
-      <h2>Licenses <span class="hint">one key per person; it binds to the first MT5 account(s) it runs on</span></h2>
-      <form class="newlic" id="newLic">
-        <input name="holder" placeholder="Who is it for?" required maxlength="100" aria-label="Holder name">
-        <input name="max" type="number" min="1" max="50" value="1" aria-label="Accounts allowed" title="Accounts allowed">
-        <select name="live" aria-label="Account types"><option value="1">Demo + real</option><option value="0">Demo only</option></select>
-        <input name="expires" type="date" aria-label="Expiry date (optional)" title="Expiry date (optional)">
-        <button class="primary" type="submit">Create key</button>
-      </form>
-      <div class="table-wrap"><table id="licenses"></table></div>
+
+    <section id="licSection" class="hidden" aria-labelledby="h-lic">
+      <div class="group-h"><h2 id="h-lic">Licenses</h2><span class="hint">one key per person · binds to the first MT5 account(s) it runs on</span></div>
+      <div class="card">
+        <form class="newlic" id="newLic">
+          <label>Name<input class="field" name="holder" placeholder="Who is it for?" required maxlength="100"></label>
+          <label>Accounts<input class="field" name="max" type="number" min="1" max="50" value="1"></label>
+          <label>Allowed on<select class="field" name="live"><option value="1">Demo + real</option><option value="0">Demo only</option></select></label>
+          <label>Expires<input class="field" name="expires" type="date"></label>
+          <button class="btn filled" type="submit">Create Key</button>
+        </form>
+        <div class="list"><table id="licenses"></table></div>
+      </div>
     </section>
   </main>
 </div>
@@ -132,21 +298,23 @@
   const fnUrl = (name) => cfg.supabaseUrl.replace(/\/$/, "") + "/functions/v1/" + name;
   const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.publishableKey);
   const holderKey = new URLSearchParams(location.hash.slice(1)).get("key"); // fragment: never sent to a server
-  let data = null, timer = null;
+  let data = null, timer = null, rangeDays = 30, firstRender = true;
 
   // ---------- helpers ----------
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const money = (v, cur) => (v == null ? "–" : (v < 0 ? "−" : "") + Math.abs(+v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + (cur ? " " + cur : ""));
+  const fmt = (v, d = 2) => Math.abs(+v).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+  const money = (v) => (v == null ? "–" : (v < 0 ? "−" : "") + fmt(v));
   const signed = (v) => v == null ? '<span class="muted">–</span>' :
-    `<span class="${v > 0 ? "up" : v < 0 ? "down" : ""}">${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(+v).toFixed(2)}</span>`;
+    `<span class="${v > 0 ? "up" : v < 0 ? "down" : ""}">${v > 0 ? "+" : v < 0 ? "−" : ""}${fmt(v)}</span>`;
   const when = (t) => t ? new Date(t).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "–";
   const ago = (t) => { const s = (Date.now() - new Date(t)) / 1000; return s < 90 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : s < 86400 ? Math.round(s / 3600) + " h ago" : Math.round(s / 86400) + " d ago"; };
   const acctId = (r) => r.login + "@" + r.server;
   const stale = (t) => Date.now() - new Date(t) > 3 * 60 * 1000;
   const stateClass = (b) => stale(b.updated_at) ? "stale" : /^running/.test(b.state || "") ? "run" : /switched off/.test(b.state || "") ? "stop" : "pause";
-  const stateText = (b) => stale(b.updated_at) ? "no report " + ago(b.updated_at) : (b.state || "–");
+  const stateText = (b) => stale(b.updated_at) ? "No report " + ago(b.updated_at) : (b.state || "–").replace(/^./, (c) => c.toUpperCase());
+  const modeBadge = (m) => m === "live" ? '<span class="badge real">Real</span>' : `<span class="badge">${esc(m || "?")}</span>`;
   const table = (el, head, rows, emptyText) => {
-    el.innerHTML = rows.length ? `<thead><tr>${head.map(([h, n]) => `<th${n ? ' class="num"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody>`
+    el.innerHTML = rows.length ? `<thead><tr>${head.map(([h, n, o]) => `<th class="${n ? "num " : ""}${o ? "opt" : ""}">${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody>`
       : `<tbody><tr><td class="empty">${emptyText}</td></tr></tbody>`;
   };
 
@@ -170,19 +338,21 @@
     return { licenses: null, holder: j.license, accounts: j.accounts, bots: j.bots, trades: j.trades, equity: j.equity };
   }
   async function refresh() {
+    const btn = $("refresh"); btn.disabled = true;
     try {
       data = holderKey ? await loadHolder() : await loadAdmin();
       render();
-      $("updated").textContent = "Updated " + new Date().toLocaleTimeString();
+      $("updated").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     } catch (e) {
-      $("updated").textContent = "Couldn't load: " + (e.message || e);
-    }
+      $("updated").textContent = "Couldn’t load: " + (e.message || e);
+    } finally { btn.disabled = false; }
   }
 
   // ---------- rendering ----------
   function render() {
-    const { bots, trades, licenses } = data;
+    const { bots, licenses } = data;
     const licName = (id) => licenses?.find((l) => l.id === id)?.holder;
+    const appear = firstRender ? " appear" : ""; firstRender = false;
 
     // accounts: latest balance/equity from the most recently updated bot on each account
     const accts = new Map();
@@ -191,36 +361,55 @@
       if (!cur || new Date(b.updated_at) > new Date(cur.updated_at)) accts.set(id, { ...b, count: (cur?.count || 0) + 1, openPl: (cur?.openPl || 0) + (+b.totals?.openPl || 0), todayPl: (cur?.todayPl || 0) + (+b.today?.result || 0) });
       else { cur.count++; cur.openPl += +b.totals?.openPl || 0; cur.todayPl += +b.today?.result || 0; }
     }
-    $("accounts").innerHTML = accts.size ? [...accts.values()].map((a) => `
-      <div class="tile">
-        <div class="k">${esc(a.mode === "live" ? "REAL" : a.mode?.toUpperCase())} · ${esc(a.login)} · ${esc(a.server)}${licName(a.license_id) ? " · " + esc(licName(a.license_id)) : ""}</div>
-        <div class="v">${money(a.equity, a.currency)}</div>
-        <div class="s">Balance ${money(a.balance)} · open ${signed(a.openPl)} · today ${signed(a.todayPl)}</div>
-        <div class="s">${a.count} bot${a.count === 1 ? "" : "s"} · ${stale(a.updated_at) ? '<span class="pill stale">no report ' + ago(a.updated_at) + "</span>" : "reported " + ago(a.updated_at)}</div>
-      </div>`).join("") : '<div class="empty">No bot has reported yet. Set the dashboard address and license key on a bot, then wait a minute.</div>';
+    $("accounts").innerHTML = accts.size ? [...accts.values()].map((a, i) => `
+      <article class="card pad acct${appear}" style="animation-delay:${i * 40}ms">
+        <div class="eyebrow">${modeBadge(a.mode)}<span class="tnum">${esc(a.login)}</span><span>·</span><span>${esc(a.server)}</span>${licName(a.license_id) ? `<span>·</span><span>${esc(licName(a.license_id))}</span>` : ""}</div>
+        <div class="hero tnum">${money(a.equity)}<span class="cur">${esc(a.currency || "")}</span></div>
+        <div class="muted" style="font-size:.8125rem;letter-spacing:0">Equity</div>
+        <div class="stats">
+          <div class="stat"><div class="k">Balance</div><div class="v tnum">${money(a.balance)}</div></div>
+          <div class="stat"><div class="k">Open P/L</div><div class="v tnum">${signed(a.openPl)}</div></div>
+          <div class="stat"><div class="k">Today</div><div class="v tnum">${signed(a.todayPl)}</div></div>
+        </div>
+        <div class="foot"><span class="dot ${stale(a.updated_at) ? "stale" : "run"}"></span>${a.count} bot${a.count === 1 ? "" : "s"} · ${stale(a.updated_at) ? "no report " + ago(a.updated_at) : "reported " + ago(a.updated_at)}</div>
+      </article>`).join("") : `<div class="card pad muted">No bot has reported yet. Set the dashboard address and license key on a bot, then wait a minute.</div>`;
 
     // equity account picker
     const sel = $("eqAccount"), keep = sel.value;
     sel.innerHTML = [...accts.values()].map((a) => `<option value="${esc(acctId(a))}">${esc(a.login)} (${esc(a.mode === "live" ? "real" : a.mode)})</option>`).join("");
     if ([...sel.options].some((o) => o.value === keep)) sel.value = keep;
+    sel.classList.toggle("hidden", accts.size < 2);
     drawEquity();
 
-    table($("bots"), [["Bot"], ["Account"], ["Timeframe"], ["State"], ["Today", 1], ["Trades", 1], ["Won", 1], ["Closed P/L", 1], ["Open P/L", 1], ["Worst drop", 1]],
-      bots.map((b) => {
-        const t = b.totals || {}, wr = t.closed ? Math.round(100 * t.won / t.closed) + "%" : "–";
-        return `<tr><td>${esc(b.label)} <span class="muted">#${esc(b.magic)}</span></td><td>${esc(b.login)}</td><td title="${esc((b.symbols || []).join(", "))}">${esc(b.timeframe)} · ${esc((b.symbols || []).slice(0, 3).join(", "))}${(b.symbols || []).length > 3 ? ` <span class="muted">+${b.symbols.length - 3} more</span>` : ""}</td>
-          <td><span class="pill ${stateClass(b)}">${esc(stateText(b))}</span></td><td class="num">${signed(b.today?.result)} <span class="muted">(${esc(b.today?.trades ?? 0)})</span></td>
-          <td class="num">${esc(t.closed ?? 0)}</td><td class="num">${wr}</td><td class="num">${signed(t.pl)}</td><td class="num">${signed(t.openPl)}</td><td class="num">${t.maxDrawdown != null ? money(t.maxDrawdown) : "–"}</td></tr>`;
-      }), "No bots yet.");
+    // bots as cards
+    const running = bots.filter((b) => stateClass(b) === "run").length;
+    $("botsHint").textContent = bots.length ? `${running} of ${bots.length} running` : "";
+    $("bots").innerHTML = bots.length ? bots.map((b, i) => {
+      const t = b.totals || {}, wr = t.closed ? Math.round(100 * t.won / t.closed) + "%" : "–", syms = b.symbols || [];
+      return `<article class="card bot${appear}" style="animation-delay:${80 + i * 25}ms">
+        <div class="top">
+          <div style="min-width:0"><div class="name">${esc(b.label)}</div>
+            <div class="meta" title="${esc(syms.join(", "))}">${esc(b.timeframe)} · ${esc(syms.slice(0, 3).join(", "))}${syms.length > 3 ? ` +${syms.length - 3}` : ""}${accts.size > 1 ? " · " + esc(b.login) : ""}</div></div>
+          <div class="today"><div class="v tnum">${signed(b.today?.result)}</div><div class="k">Today · ${esc(b.today?.trades ?? 0)}</div></div>
+        </div>
+        <div class="state"><span class="dot ${stateClass(b)}"></span><span>${esc(stateText(b))}</span></div>
+        <div class="figs">
+          <div class="stat"><div class="k">Trades</div><div class="v tnum">${esc(t.closed ?? 0)}</div></div>
+          <div class="stat"><div class="k">Won</div><div class="v tnum">${wr}</div></div>
+          <div class="stat"><div class="k">Closed P/L</div><div class="v tnum">${signed(t.pl)}</div></div>
+          <div class="stat"><div class="k">Open P/L</div><div class="v tnum">${signed(t.openPl)}</div></div>
+        </div>
+      </article>`;
+    }).join("") : `<div class="card pad muted">No bots yet.</div>`;
 
     const open = bots.flatMap((b) => (b.open || []).map((o) => ({ ...o, bot: b.label, login: b.login })));
-    table($("open"), [["Bot"], ["Account"], ["Symbol"], ["Side"], ["Lots", 1], ["Opened"], ["Entry", 1], ["Now", 1], ["Stop", 1], ["Target", 1], ["P/L", 1]],
-      open.map((o) => `<tr><td>${esc(o.bot)}</td><td>${esc(o.login)}</td><td>${esc(o.symbol)}</td><td>${esc(o.side)}</td><td class="num">${esc(o.lots)}</td><td>${when(o.openTime * 1000)}</td>
-        <td class="num">${esc(o.openPrice)}</td><td class="num">${esc(o.price)}</td><td class="num">${+o.sl ? esc(o.sl) : "–"}</td><td class="num">${+o.tp ? esc(o.tp) : "–"}</td><td class="num">${signed(o.pl)}</td></tr>`),
-      "No open trades.");
+    table($("open"), [["Symbol"], ["Bot", 0, 1], ["Lots", 1], ["Opened", 0, 1], ["Entry", 1, 1], ["Now", 1], ["Stop", 1, 1], ["Target", 1, 1], ["P/L", 1]],
+      open.map((o) => `<tr><td><span class="side ${o.side === "sell" ? "sell" : "buy"}">${esc(o.side)}</span> ${esc(o.symbol)}</td><td class="opt">${esc(o.bot)}</td><td class="num">${esc(o.lots)}</td><td class="opt">${when(o.openTime * 1000)}</td>
+        <td class="num opt">${esc(o.openPrice)}</td><td class="num">${esc(o.price)}</td><td class="num opt">${+o.sl ? esc(o.sl) : "–"}</td><td class="num opt">${+o.tp ? esc(o.tp) : "–"}</td><td class="num">${signed(o.pl)}</td></tr>`),
+      "No open trades right now.");
 
     const cs = $("closedBot"), keepBot = cs.value;
-    cs.innerHTML = '<option value="">All bots</option>' + bots.map((b) => `<option value="${esc(b.license_id + "|" + acctId(b) + "|" + b.magic)}">${esc(b.label)} (${esc(b.login)})</option>`).join("");
+    cs.innerHTML = '<option value="">All bots</option>' + bots.map((b) => `<option value="${esc(b.license_id + "|" + acctId(b) + "|" + b.magic)}">${esc(b.label)}${accts.size > 1 ? " (" + esc(b.login) + ")" : ""}</option>`).join("");
     if ([...cs.options].some((o) => o.value === keepBot)) cs.value = keepBot;
     renderClosed();
 
@@ -231,65 +420,91 @@
     const { bots, trades } = data, f = $("closedBot").value;
     const label = (t) => bots.find((b) => b.magic === t.magic && b.login === t.login && b.server === t.server)?.label || "#" + t.magic;
     const rows = trades.filter((t) => !f || f === (t.license_id ?? "") + "|" + acctId(t) + "|" + t.magic || (!t.license_id && f.endsWith("|" + acctId(t) + "|" + t.magic))).slice(0, 100);
-    table($("closed"), [["Closed"], ["Bot"], ["Account"], ["Symbol"], ["Side"], ["Lots", 1], ["Entry", 1], ["Exit", 1], ["Reason"], ["P/L", 1]],
-      rows.map((t) => `<tr><td>${when(t.close_time)}</td><td>${esc(label(t))}</td><td>${esc(t.login)}</td><td>${esc(t.symbol)}</td><td>${esc(t.side)}</td><td class="num">${esc(t.lots)}</td>
-        <td class="num">${esc(t.open_price)}</td><td class="num">${esc(t.close_price)}</td><td>${esc(t.exit)}</td><td class="num">${signed(t.pl)}</td></tr>`),
+    table($("closed"), [["Trade"], ["Closed", 0, 1], ["Lots", 1, 1], ["Entry", 1, 1], ["Exit", 1, 1], ["Reason", 0, 1], ["P/L", 1]],
+      rows.map((t) => `<tr><td><span class="side ${t.side === "sell" ? "sell" : "buy"}">${esc(t.side)}</span> ${esc(t.symbol)}<span class="sub">${esc(label(t))}</span></td><td class="opt">${when(t.close_time)}</td><td class="num opt">${esc(t.lots)}</td>
+        <td class="num opt">${esc(t.open_price)}</td><td class="num opt">${esc(t.close_price)}</td><td class="opt muted">${esc(t.exit)}</td><td class="num">${signed(t.pl)}<span class="sub">${when(t.close_time)}</span></td></tr>`),
       "No closed trades yet.");
   }
 
+  // segmented range control
+  function placeThumb() {
+    const seg = $("eqRange"), btns = [...seg.querySelectorAll("button")], i = btns.findIndex((b) => +b.dataset.r === rangeDays);
+    const th = seg.querySelector(".thumb"); th.style.width = btns[i].offsetWidth + "px"; th.style.transform = `translateX(${btns[i].offsetLeft - 2}px)`;
+    btns.forEach((b, j) => b.setAttribute("aria-pressed", String(j === i)));
+  }
+  $("eqRange").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; rangeDays = +b.dataset.r; placeThumb(); data && drawEquity(); });
+
   function drawEquity() {
+    placeThumb();
     const box = $("eqChart"), svg = box.querySelector("svg"), tip = box.querySelector(".tip");
-    const id = $("eqAccount").value;
-    const pts = data.equity.filter((e) => acctId(e) === id).map((e) => ({ t: new Date(e.ts).getTime(), v: +e.equity, b: +e.balance }));
-    const W = box.clientWidth || 600, H = box.clientHeight || 220, L = 64, R = 12, T = 10, B = 24;
+    const id = $("eqAccount").value, since = Date.now() - rangeDays * 86400e3;
+    const pts = data.equity.filter((e) => acctId(e) === id).map((e) => ({ t: new Date(e.ts).getTime(), v: +e.equity, b: +e.balance })).filter((p) => p.t >= since);
+    const W = box.clientWidth || 600, H = box.clientHeight || 260, L = 8, R = 56, T = 12, B = 26;
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    if (pts.length < 2) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" fill="#9a9a9a" text-anchor="middle" font-size="13">Not enough data yet: the chart fills in as the bots report.</text>`; return; }
+    if (pts.length < 2) {
+      $("eqNow").textContent = "–"; $("eqChg").innerHTML = "";
+      svg.innerHTML = `<text class="empty" x="${W / 2}" y="${H / 2}" text-anchor="middle">Not enough data yet. The chart fills in as the bots report.</text>`; return;
+    }
+    // headline: the account's live equity (same figure as its card), change since the first point shown
+    const liveBot = data.bots.filter((b) => acctId(b) === id).sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at))[0];
+    const first = pts[0].v, last = liveBot?.equity != null ? +liveBot.equity : pts.at(-1).v, chg = last - first;
+    const partial = pts[0].t - since > 3600e3;   // data starts later than the chosen range
+    $("eqNow").textContent = money(last);
+    $("eqChg").innerHTML = `${signed(chg)} <span class="${chg >= 0 ? "up" : "down"}">(${chg >= 0 ? "+" : "−"}${fmt(Math.abs(chg / first * 100))}%)</span> <span class="muted" style="font-weight:400">${partial ? "since " + when(pts[0].t) : { 1: "past day", 7: "past week", 30: "past month" }[rangeDays]}</span>`;
     const t0 = pts[0].t, t1 = pts.at(-1).t, vs = pts.map((p) => p.v);
-    let lo = Math.min(...vs), hi = Math.max(...vs); const pad = (hi - lo) * 0.1 || Math.max(1, hi * 0.01); lo -= pad; hi += pad;
+    let lo = Math.min(...vs), hi = Math.max(...vs); const pad = (hi - lo) * 0.12 || Math.max(1, hi * 0.01); lo -= pad; hi += pad;
     const raw = (hi - lo) / 3, mag = Math.pow(10, Math.floor(Math.log10(raw))), step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw);
     lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
     const x = (t) => L + (W - L - R) * (t - t0) / (t1 - t0 || 1), y = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
     const ticks = []; for (let v = lo; v <= hi + step / 2; v += step) ticks.push(v);
-    const grid = ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#2e2e2e"/><text x="${L - 8}" y="${y(v) + 4}" fill="#9a9a9a" font-size="11" text-anchor="end">${Math.round(v).toLocaleString()}</text>`).join("");
-    const xt = [t0, (t0 + t1) / 2, t1].map((t, i) => `<text x="${x(t)}" y="${H - 6}" fill="#9a9a9a" font-size="11" text-anchor="${["start", "middle", "end"][i]}">${when(t)}</text>`).join("");
+    const grid = `<g class="grid">${ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/>`).join("")}</g>` +
+      ticks.map((v) => `<text class="axis" x="${W - R + 8}" y="${y(v) + 4}">${Math.round(v).toLocaleString()}</text>`).join("");
+    const xt = [t0, (t0 + t1) / 2, t1].map((t, i) => `<text class="axis" x="${x(t)}" y="${H - 6}" text-anchor="${["start", "middle", "end"][i]}">${when(t)}</text>`).join("");
     const d = pts.map((p, i) => (i ? "L" : "M") + x(p.t).toFixed(1) + " " + y(p.v).toFixed(1)).join(" ");
-    svg.innerHTML = grid + xt + `<path d="${d}" fill="none" stroke="#338ced" stroke-width="2" stroke-linejoin="round"/>
-      <line class="cross" y1="${T}" y2="${H - B}" stroke="#9a9a9a" stroke-dasharray="3 3" visibility="hidden"/>
-      <circle class="dot" r="4" fill="#338ced" stroke="#191919" stroke-width="2" visibility="hidden"/>
-      <rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/>`;
-    const cross = svg.querySelector(".cross"), dot = svg.querySelector(".dot");
-    svg.onmousemove = (ev) => {
-      const r = svg.getBoundingClientRect(), mx = (ev.clientX - r.left) * W / r.width;
+    const area = d + ` L${x(t1).toFixed(1)} ${H - B} L${x(t0).toFixed(1)} ${H - B} Z`;
+    svg.innerHTML = `<defs><linearGradient id="eqFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--blue)" stop-opacity=".22"/><stop offset="1" stop-color="var(--blue)" stop-opacity="0"/></linearGradient></defs>`
+      + grid + xt + `<path d="${area}" fill="url(#eqFill)"/><path class="line" d="${d}" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+      <line class="cross" y1="${T}" y2="${H - B}" stroke-width="1" visibility="hidden"/>
+      <circle class="pt" r="5" stroke-width="2.5" visibility="hidden"/>
+      <rect x="${L}" y="0" width="${W - L - R}" height="${H}" fill="transparent" style="touch-action:pan-y"/>`;
+    const cross = svg.querySelector(".cross"), dot = svg.querySelector(".pt");
+    const move = (clientX) => {
+      const r = svg.getBoundingClientRect(), mx = (clientX - r.left) * W / r.width;
       const tt = t0 + (mx - L) / (W - L - R) * (t1 - t0);
       let best = pts[0]; for (const p of pts) if (Math.abs(p.t - tt) < Math.abs(best.t - tt)) best = p;
       const px = x(best.t), py = y(best.v);
       cross.setAttribute("x1", px); cross.setAttribute("x2", px); cross.setAttribute("visibility", "visible");
       dot.setAttribute("cx", px); dot.setAttribute("cy", py); dot.setAttribute("visibility", "visible");
-      tip.style.display = "block";
-      tip.innerHTML = `${when(best.t)}<br>Equity <b>${money(best.v)}</b><br><span class="muted">Balance ${money(best.b)}</span>`;
-      const left = px * r.width / W; tip.style.left = Math.min(left + 12, r.width - tip.offsetWidth - 4) + "px"; tip.style.top = "8px";
+      tip.innerHTML = `<b class="tnum">${money(best.v)}</b> <span class="muted">equity</span><br><span class="muted tnum">Balance ${money(best.b)} · ${when(best.t)}</span>`;
+      tip.classList.add("show");
+      const left = px * r.width / W; tip.style.left = Math.max(0, Math.min(left - tip.offsetWidth / 2, r.width - tip.offsetWidth)) + "px";
+      tip.style.top = Math.max(-8, py * r.height / H - tip.offsetHeight - 14) + "px";
     };
-    svg.onmouseleave = () => { tip.style.display = "none"; cross.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); };
+    const hide = () => { tip.classList.remove("show"); cross.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); };
+    svg.onpointerdown = (e) => move(e.clientX);   // respond on press, not release
+    svg.onpointermove = (e) => move(e.clientX);   // follow the pointer 1:1
+    svg.onpointerleave = hide; svg.onpointercancel = hide;
   }
 
   function renderLicenses() {
     const { licenses, accounts } = data;
     const base = location.href.split("#")[0];
-    table($("licenses"), [["Holder"], ["Key"], ["Accounts"], ["Types"], ["Expires"], ["Last report"], ["Status"], [""]],
+    table($("licenses"), [["Name"], ["Key", 0, 1], ["Accounts"], ["Allowed on", 0, 1], ["Expires", 0, 1], ["Last report", 0, 1], ["Status"], [""]],
       licenses.map((l) => {
         const used = accounts.filter((a) => a.license_id === l.id);
         const expired = l.expires_at && new Date(l.expires_at) < new Date();
-        return `<tr><td>${esc(l.holder)}</td><td class="key">${esc(l.key)}</td>
-          <td>${used.length}/${esc(l.max_accounts)} ${used.map((a) => `<span class="pill" title="${esc(a.server)}">${esc(a.login)} ${esc(a.mode === "live" ? "real" : a.mode)}</span>`).join(" ")}</td>
-          <td>${l.allow_live ? "demo + real" : "demo only"}</td><td>${l.expires_at ? when(l.expires_at) : "never"}</td>
-          <td>${l.last_seen_at ? ago(l.last_seen_at) : '<span class="muted">never</span>'}</td>
-          <td>${l.revoked ? '<span class="pill stop">revoked</span>' : expired ? '<span class="pill pause">expired</span>' : '<span class="pill run">active</span>'}</td>
-          <td class="row">
-            <button data-act="copykey" data-v="${esc(l.key)}">Copy key</button>
-            <button data-act="copylink" data-v="${esc(base + "#key=" + l.key)}" title="Read-only dashboard for this holder">Copy view link</button>
-            <button data-act="${l.revoked ? "unrevoke" : "revoke"}" data-id="${esc(l.id)}">${l.revoked ? "Reactivate" : "Revoke"}</button>
-            ${used.length ? `<button data-act="unbind" data-id="${esc(l.id)}" title="Free this key so it can bind to a different account">Reset accounts</button>` : ""}
-          </td></tr>`;
+        const st = l.revoked ? ["stop", "Revoked"] : expired ? ["pause", "Expired"] : ["run", "Active"];
+        return `<tr><td>${esc(l.holder)}</td><td class="key opt">${esc(l.key)}</td>
+          <td><span class="tnum">${used.length}/${esc(l.max_accounts)}</span> ${used.map((a) => `<span class="chip" title="${esc(a.server)}">${esc(a.login)} · ${esc(a.mode === "live" ? "real" : a.mode)}</span>`).join(" ")}</td>
+          <td class="opt">${l.allow_live ? "Demo + real" : "Demo only"}</td><td class="opt">${l.expires_at ? when(l.expires_at) : "Never"}</td>
+          <td class="opt">${l.last_seen_at ? ago(l.last_seen_at) : '<span class="muted">Never</span>'}</td>
+          <td><span class="chip"><span class="dot ${st[0]}"></span>${st[1]}</span></td>
+          <td><div class="actions">
+            <button class="btn plain" data-act="copykey" data-v="${esc(l.key)}">Copy Key</button>
+            <button class="btn plain" data-act="copylink" data-v="${esc(base + "#key=" + l.key)}" title="Read-only dashboard for this person">Copy View Link</button>
+            <button class="btn plain ${l.revoked ? "" : "destructive"}" data-act="${l.revoked ? "unrevoke" : "revoke"}" data-id="${esc(l.id)}">${l.revoked ? "Reactivate" : "Revoke"}</button>
+            ${used.length ? `<button class="btn plain" data-act="unbind" data-id="${esc(l.id)}" title="Free this key so it can bind to a different account">Reset Accounts</button>` : ""}
+          </div></td></tr>`;
       }), "No licenses yet. Create one above for each person, and one for each of your own MT5 accounts.");
   }
 
@@ -297,7 +512,7 @@
   document.addEventListener("click", async (ev) => {
     const b = ev.target.closest("button[data-act]"); if (!b) return;
     const act = b.dataset.act;
-    if (act === "copykey" || act === "copylink") { await navigator.clipboard.writeText(b.dataset.v); const t = b.textContent; b.textContent = "Copied"; setTimeout(() => (b.textContent = t), 1200); return; }
+    if (act === "copykey" || act === "copylink") { await navigator.clipboard.writeText(b.dataset.v); const t = b.textContent; b.textContent = "Copied ✓"; setTimeout(() => (b.textContent = t), 1200); return; }
     b.disabled = true;
     let r;
     if (act === "revoke" || act === "unrevoke") {
@@ -325,18 +540,22 @@
   $("closedBot").addEventListener("change", renderClosed);
   $("eqAccount").addEventListener("change", drawEquity);
   window.addEventListener("resize", () => data && drawEquity());
+  window.addEventListener("scroll", () => $("navbar").classList.toggle("scrolled", scrollY > 4), { passive: true });
   $("refresh").addEventListener("click", refresh);
   $("signout").addEventListener("click", async () => { await sb.auth.signOut(); location.reload(); });
-  $("signin").addEventListener("click", async () => {
-    $("loginErr").textContent = "";
+  $("loginForm").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    $("loginErr").textContent = ""; $("signin").disabled = true;
     const { error } = await sb.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value });
+    $("signin").disabled = false;
     if (error) return ($("loginErr").textContent = error.message);
     start();
   });
-  $("password").addEventListener("keydown", (e) => e.key === "Enter" && $("signin").click());
 
   async function start() {
     $("login").classList.add("hidden"); $("app").classList.remove("hidden");
+    const h = new Date().getHours();
+    $("greeting").textContent = h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
     if (holderKey) {
       $("who").textContent = "Read-only view";
     } else {
