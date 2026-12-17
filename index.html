@@ -403,6 +403,14 @@
   .login .stack .field + .field { border-top: .5px solid var(--sep); }
   .login .btn { padding: 12px; font-size: 1.0625rem; border-radius: 12px; margin-top: 6px; }
   .err { color: var(--red); min-height: 1.3em; font-size: .9375rem; }
+  .login .ok { color: var(--green); font-size: .9375rem; }
+  .login .links { display: flex; justify-content: center; gap: 4px 14px; flex-wrap: wrap; font-size: .9375rem; }
+  .login .links button { background: none; border: 0; color: var(--blue, #0a84ff); font: inherit; cursor: pointer; padding: 4px 2px; }
+  .mykey { display: grid; gap: 14px; }
+  .mykey .keyrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .mykey .keyrow .key { font-size: 1.0625rem; padding: 8px 12px; border-radius: var(--r-sm); background: var(--fill); user-select: all; word-break: break-all; }
+  .mykey ol { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; font-size: .9375rem; }
+  .mykey code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .8125rem; background: var(--fill); padding: 1px 6px; border-radius: 6px; word-break: break-all; }
 
   /* appear: content materializes once on first load */
   .appear { animation: appear .5s var(--spring) both; }
@@ -433,13 +441,18 @@
   <form class="card appear" id="loginForm">
     <div class="appicon"><svg><use href="#i-chart"/></svg></div>
     <h1>PaperBot</h1>
-    <div class="muted">Sign in to see your bots and trades.</div>
+    <div class="muted" id="loginSub">Sign in to see your bots and trades.</div>
     <div class="stack">
       <input id="email" class="field" type="email" placeholder="Email" autocomplete="username" aria-label="Email" required>
-      <input id="password" class="field" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password" required>
+      <input id="password" class="field" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password" required minlength="8">
     </div>
     <button id="signin" class="btn filled" type="submit">Sign In</button>
     <div id="loginErr" class="err" role="alert"></div>
+    <div class="links">
+      <button type="button" id="toSignup">Create Account</button>
+      <button type="button" id="toForgot">Forgot Password?</button>
+      <button type="button" id="toSignin" class="hidden">Back to Sign In</button>
+    </div>
   </form>
 </div>
 
@@ -457,6 +470,11 @@
       <h1 class="largetitle" id="greeting">Overview</h1>
       <div class="subtitle"><span id="who"></span><span class="m-only" id="updatedSub"></span></div>
     </div>
+
+    <section id="mySection" class="hidden" aria-labelledby="h-my">
+      <div class="group-h"><h2 id="h-my">Your Key</h2><span class="hint">connects your MT5 account to this page</span></div>
+      <div class="card pad mykey" id="myKey"></div>
+    </section>
 
     <section aria-labelledby="h-acc">
       <div class="group-h"><h2 id="h-acc">Accounts</h2><span class="hint">live while MT5 runs</span></div>
@@ -539,7 +557,7 @@
   const fnUrl = (name) => cfg.supabaseUrl.replace(/\/$/, "") + "/functions/v1/" + name;
   const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.publishableKey);
   const holderKey = new URLSearchParams(location.hash.slice(1)).get("key"); // fragment: never sent to a server
-  let data = null, timer = null, rangeDays = 30, firstRender = true;
+  let data = null, timer = null, rangeDays = 30, firstRender = true, isAdmin = false, myLic = null, loginMode = "signin";
   let openList = [], closedList = [], sheetFor = null;
   let actFilter = "all", feedLimit = 30, seenEvents = new Set(), liveChannel = null, renderTimer = null, refreshTimer = null;
 
@@ -663,7 +681,8 @@
     renderClosed();
 
     renderFeed();
-    if (licenses) renderLicenses();
+    if (licenses && isAdmin) renderLicenses();
+    if (myLic) renderMyKey();
     refreshSheet();
   }
 
@@ -1214,7 +1233,7 @@
         const used = accounts.filter((a) => a.license_id === l.id);
         const expired = l.expires_at && new Date(l.expires_at) < new Date();
         const st = l.revoked ? ["stop", "Revoked"] : expired ? ["pause", "Expired"] : ["run", "Active"];
-        return `<tr><td>${esc(l.holder)}</td><td class="key opt">${esc(l.key)}</td>
+        return `<tr><td>${esc(l.holder)}${l.holder_user_id ? ' <span class="chip" title="Created by this person when they signed up">signed up</span>' : ""}</td><td class="key opt">${esc(l.key)}</td>
           <td><span class="tnum">${used.length}/${esc(l.max_accounts)}</span> ${used.map((a) => `<span class="chip" title="${esc(a.server)}">${esc(a.login)} · ${esc(a.mode === "live" ? "real" : a.mode)}</span>`).join(" ")}</td>
           <td class="opt">${l.allow_live ? "Demo + real" : "Demo only"}</td><td class="opt">${l.expires_at ? when(l.expires_at) : "Never"}</td>
           <td class="opt">${l.last_seen_at ? ago(l.last_seen_at) : '<span class="muted">Never</span>'}</td>
@@ -1222,10 +1241,33 @@
           <td><div class="actions">
             <button class="btn plain" data-act="copykey" data-v="${esc(l.key)}">Copy Key</button>
             <button class="btn plain" data-act="copylink" data-v="${esc(base + "#key=" + l.key)}" title="Read-only dashboard for this person">Copy View Link</button>
+            <button class="btn plain" data-act="${l.allow_live ? "demoonly" : "allowreal"}" data-id="${esc(l.id)}" title="${l.allow_live ? "Stop this key working on real accounts" : "Let this key work on real accounts too"}">${l.allow_live ? "Demo Only" : "Allow Real"}</button>
             <button class="btn plain ${l.revoked ? "" : "destructive"}" data-act="${l.revoked ? "unrevoke" : "revoke"}" data-id="${esc(l.id)}">${l.revoked ? "Reactivate" : "Revoke"}</button>
             ${used.length ? `<button class="btn plain" data-act="unbind" data-id="${esc(l.id)}" title="Free this key so it can bind to a different account">Reset Accounts</button>` : ""}
           </div></td></tr>`;
       }), "No licenses yet. Create one above for each person, and one for each of your own MT5 accounts.");
+  }
+
+  // ---------- your key (self sign-up) ----------
+  function renderMyKey() {
+    const l = myLic; if (!l) return;
+    const used = (data?.accounts || []).filter((a) => a.license_id === l.id);
+    const expired = l.expires_at && new Date(l.expires_at) < new Date();
+    const st = l.revoked ? ["stop", "Stopped"] : expired ? ["pause", "Expired"] : ["run", "Active"];
+    const ingest = cfg.supabaseUrl.replace(/\/$/, "");
+    $("myKey").innerHTML = `
+      <div class="keyrow"><span class="key">${esc(l.key)}</span>
+        <button class="btn" data-act="copykey" data-v="${esc(l.key)}">Copy Key</button>
+        <span class="chip"><span class="dot ${st[0]}"></span>${st[1]}</span></div>
+      <div class="muted">Works on ${l.max_accounts === 1 ? "1 MT5 account" : esc(l.max_accounts) + " MT5 accounts"} ·
+        ${l.allow_live ? "demo and real accounts" : "demo accounts only (ask for real-account access when you're ready)"} ·
+        ${used.length ? "connected to " + used.map((a) => esc(a.login) + " (" + esc(a.mode === "live" ? "real" : a.mode) + ")").join(", ") : "not connected yet"}</div>
+      ${used.length ? "" : `<ol>
+        <li>Get the PaperBot package (<code>PaperBot.ex5</code> and the <code>Settings</code> files) and follow its <code>READ-ME-FIRST</code>.</li>
+        <li>In MT5: <b>Tools → Options → Expert Advisors</b>, tick <b>Allow WebRequest for listed URL</b> and add <code>${esc(ingest)}</code>.</li>
+        <li>On each bot's <b>Inputs</b> tab, paste the key above into <b>License key</b>.</li>
+        <li>Within a minute your account and bots appear on this page. The key binds to the first MT5 account it runs on.</li>
+      </ol>`}`;
   }
 
   // ---------- actions ----------
@@ -1238,6 +1280,9 @@
     if (act === "revoke" || act === "unrevoke") {
       if (act === "revoke" && !confirm("Revoke this key? Licensed bots using it stop opening new trades at their next check (within a minute, or up to 48 hours if their internet is down).")) { b.disabled = false; return; }
       r = await sb.from("licenses").update({ revoked: act === "revoke" }).eq("id", b.dataset.id);
+    } else if (act === "allowreal" || act === "demoonly") {
+      if (act === "allowreal" && !confirm("Let this key run on real-money accounts too?")) { b.disabled = false; return; }
+      r = await sb.from("licenses").update({ allow_live: act === "allowreal" }).eq("id", b.dataset.id);
     } else if (act === "unbind") {
       if (!confirm("Forget the MT5 accounts bound to this key? The next account it runs on will bind instead. Trade history is kept.")) { b.disabled = false; return; }
       r = await sb.from("license_accounts").delete().eq("license_id", b.dataset.id);
@@ -1263,13 +1308,48 @@
   window.addEventListener("scroll", () => $("navbar").classList.toggle("scrolled", scrollY > 4), { passive: true });
   $("refresh").addEventListener("click", refresh);
   $("signout").addEventListener("click", async () => { await sb.auth.signOut(); location.reload(); });
+  const pageUrl = location.href.split("#")[0];
+  function setLoginMode(m) {
+    loginMode = m;
+    const t = { signin: ["Sign in to see your bots and trades.", "Sign In"], signup: ["Create an account to get your own license key.", "Create Account"],
+                forgot: ["We'll email you a link to choose a new password.", "Send Link"], newpass: ["Choose a new password.", "Save Password"] }[m];
+    $("loginSub").textContent = t[0]; $("signin").textContent = t[1];
+    $("email").classList.toggle("hidden", m === "newpass"); $("email").required = m !== "newpass";
+    $("password").classList.toggle("hidden", m === "forgot"); $("password").required = m !== "forgot";
+    $("password").autocomplete = m === "signin" ? "current-password" : "new-password";
+    $("password").placeholder = m === "signin" ? "Password" : "Password (at least 8 characters)";
+    $("toSignup").classList.toggle("hidden", m !== "signin"); $("toForgot").classList.toggle("hidden", m !== "signin");
+    $("toSignin").classList.toggle("hidden", m === "signin" || m === "newpass");
+    $("loginErr").textContent = ""; $("loginErr").className = "err";
+  }
+  const loginMsg = (text, ok) => { $("loginErr").textContent = text; $("loginErr").className = ok ? "ok" : "err"; };
+  $("toSignup").addEventListener("click", () => setLoginMode("signup"));
+  $("toForgot").addEventListener("click", () => setLoginMode("forgot"));
+  $("toSignin").addEventListener("click", () => setLoginMode("signin"));
   $("loginForm").addEventListener("submit", async (ev) => {
     ev.preventDefault();
-    $("loginErr").textContent = ""; $("signin").disabled = true;
-    const { error } = await sb.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value });
-    $("signin").disabled = false;
-    if (error) return ($("loginErr").textContent = error.message);
-    start();
+    loginMsg(""); $("signin").disabled = true;
+    const email = $("email").value.trim(), password = $("password").value;
+    try {
+      if (loginMode === "signin") {
+        const { error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) return loginMsg(/confirm/i.test(error.message) ? "Confirm your email address first: open the link we emailed you." : error.message);
+        start();
+      } else if (loginMode === "signup") {
+        const { data: d, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: pageUrl } });
+        if (error) return loginMsg(error.message);
+        if (d.session) return start();
+        loginMsg("Check your email and open the link to confirm your account. Then sign in here.", true);
+      } else if (loginMode === "forgot") {
+        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: pageUrl });
+        if (error) return loginMsg(error.message);
+        loginMsg("If that email has an account, a link to reset the password is on its way.", true);
+      } else if (loginMode === "newpass") {
+        const { error } = await sb.auth.updateUser({ password });
+        if (error) return loginMsg(error.message);
+        history.replaceState(null, "", pageUrl); start();
+      }
+    } finally { $("signin").disabled = false; }
   });
 
   async function start() {
@@ -1283,7 +1363,16 @@
       const { data: u } = await sb.auth.getUser();
       $("who").textContent = u.user?.email || "";
       $("signout").classList.remove("hidden");
-      $("licSection").classList.remove("hidden");
+      const { data: adm } = await sb.rpc("is_admin");
+      isAdmin = adm === true;
+      if (isAdmin) $("licSection").classList.remove("hidden");
+      else {
+        const { data: mine, error: mErr } = await sb.rpc("my_license");
+        myLic = mine?.[0] || null;
+        $("mySection").classList.remove("hidden");
+        if (!myLic) $("myKey").innerHTML = `<div class="muted">${esc(mErr?.message || "No key yet. Try again in a minute.")}</div>`;
+        else renderMyKey();
+      }
     }
     await refresh();
     if (data?.holder) $("who").textContent = "Read-only view · " + data.holder.holder;
@@ -1292,10 +1381,16 @@
     clearInterval(timer); timer = setInterval(refresh, holderKey ? 10000 : 60000);
   }
 
+  let recovering = /type=recovery/.test(location.hash);
+  sb.auth.onAuthStateChange((event) => {
+    if (event === "PASSWORD_RECOVERY") { recovering = true; $("app").classList.add("hidden"); $("login").classList.remove("hidden"); setLoginMode("newpass"); }
+  });
   (async () => {
     if (holderKey) return start();
     const { data: s } = await sb.auth.getSession();
-    if (s.session) start(); else $("login").classList.remove("hidden");
+    if (recovering && s.session) { $("login").classList.remove("hidden"); setLoginMode("newpass"); return; }
+    if (s.session) { if (/access_token=/.test(location.hash)) history.replaceState(null, "", pageUrl); start(); }
+    else $("login").classList.remove("hidden");
   })();
 })();
 </script>
