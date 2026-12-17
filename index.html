@@ -295,6 +295,8 @@
   .group-h .spacer { flex: 1; }
   .group-h .qbtns { display: flex; gap: 6px; align-self: center; }
 
+  @media (max-width: 440px) { .navbar .brand-name { display: none; } }
+
   /* toast */
   .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 1000;
     background: var(--material); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
@@ -313,6 +315,8 @@
     .m-only { display: inline; } .m-sub { display: block; }
     .navbar { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
     .navbar .status { display: none; }
+    .navbar { gap: 8px; }
+    .navbar > * { flex-shrink: 0; }
     .ev { padding: 10px 16px; gap: 10px; }
     /* svh = the height left when Safari shows its address and tool bars, so the top (title, close button) is never hidden behind them */
     dialog.sheet { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 22px 22px 0 0; max-height: 88vh; max-height: calc(100svh - 28px); max-height: calc(100dvh - 28px);
@@ -416,7 +420,7 @@
 
 <div id="app" class="hidden">
   <header class="navbar" id="navbar">
-    <div class="brand"><span class="appicon"><svg><use href="#i-chart"/></svg></span>PaperBot</div>
+    <div class="brand"><span class="appicon"><svg><use href="#i-chart"/></svg></span><span class="brand-name">PaperBot</span></div>
     <span class="spacer"></span>
     <span class="live" id="live" title="Connecting…"><span class="dot"></span><span id="liveText">Connecting</span></span>
     <span class="status" id="updated" aria-live="polite"></span>
