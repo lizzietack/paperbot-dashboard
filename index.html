@@ -92,6 +92,10 @@
   main { max-width: 1180px; margin: 0 auto; padding: 8px max(20px, env(safe-area-inset-left)) calc(40px + env(safe-area-inset-bottom)); display: grid; gap: 28px; }
   .largetitle { font-size: 2.125rem; line-height: 1.1; font-weight: 700; letter-spacing: -.025em; margin: 8px 0 0; }
   .subtitle { color: var(--label-2); font-size: .9375rem; margin-top: 4px; letter-spacing: -.005em; }
+  .namebtn { appearance: none; border: 0; background: none; padding: 0; font: inherit; color: var(--blue); cursor: pointer; }
+  .namebtn:hover { text-decoration: underline; }
+  .nameform { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
+  .nameform .field { width: 220px; max-width: 100%; padding: 7px 12px; font-size: .9375rem; }
   .group-h { display: flex; align-items: baseline; gap: 10px; margin: 0 4px 10px; }
   .group-h h2 { font-size: 1.375rem; line-height: 1.2; font-weight: 700; letter-spacing: -.02em; margin: 0; }
   .group-h .hint { color: var(--label-2); font-size: .8125rem; letter-spacing: 0; }
@@ -470,6 +474,7 @@
     <h1>PaperBot</h1>
     <div class="muted" id="loginSub">Sign in to see your bots and trades.</div>
     <div class="stack">
+      <input id="fullname" class="field hidden" type="text" placeholder="Your name" autocomplete="name" aria-label="Your name" maxlength="40">
       <input id="email" class="field" type="email" placeholder="Email" autocomplete="username" aria-label="Email" required>
       <input id="password" class="field" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password" required minlength="8">
     </div>
@@ -1427,6 +1432,7 @@
     const t = { signin: ["Sign in to see your bots and trades.", "Sign In"], signup: ["Create an account to get your own license key.", "Create Account"],
                 forgot: ["We'll email you a link to choose a new password.", "Send Link"], newpass: ["Choose a new password.", "Save Password"] }[m];
     $("loginSub").textContent = t[0]; $("signin").textContent = t[1];
+    $("fullname").classList.toggle("hidden", m !== "signup"); $("fullname").required = m === "signup";
     $("email").classList.toggle("hidden", m === "newpass"); $("email").required = m !== "newpass";
     $("password").classList.toggle("hidden", m === "forgot"); $("password").required = m !== "forgot";
     $("password").autocomplete = m === "signin" ? "current-password" : "new-password";
@@ -1449,7 +1455,7 @@
         if (error) return loginMsg(/confirm/i.test(error.message) ? "Confirm your email address first: open the link we emailed you." : error.message);
         start();
       } else if (loginMode === "signup") {
-        const { data: d, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: pageUrl } });
+        const { data: d, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: pageUrl, data: { name: $("fullname").value.trim().slice(0, 40) } } });
         if (error) return loginMsg(error.message);
         if (d.session) return start();
         loginMsg("Check your email and open the link to confirm your account. Then sign in here.", true);
@@ -1465,16 +1471,47 @@
     } finally { $("signin").disabled = false; }
   });
 
+  // greeting uses the name saved on the account (user_metadata.name), never the email
+  let hello = "Hello";
+  function showName(name) {
+    $("greeting").textContent = name ? `${hello}, ${name}` : hello;
+    const who = $("who"); who.textContent = "";
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "namebtn"; b.textContent = name ? "Edit name" : "Add your name";
+    b.addEventListener("click", () => editName(name));
+    who.append(b);
+  }
+  function editName(cur) {
+    const who = $("who"); who.textContent = "";
+    const f = document.createElement("form"); f.className = "nameform";
+    const i = document.createElement("input");
+    Object.assign(i, { className: "field compact", type: "text", value: cur, placeholder: "Your name", maxLength: 40, autocomplete: "name" });
+    i.setAttribute("aria-label", "Your name");
+    const save = document.createElement("button"); save.type = "submit"; save.className = "btn filled"; save.textContent = "Save";
+    const cancel = document.createElement("button"); cancel.type = "button"; cancel.className = "btn"; cancel.textContent = "Cancel";
+    cancel.addEventListener("click", () => showName(cur));
+    f.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const name = i.value.trim().slice(0, 40);
+      save.disabled = true;
+      const { error } = await sb.auth.updateUser({ data: { name } });
+      if (error) { save.disabled = false; toast(`<span class="bad">✕</span> Couldn’t save your name: ${esc(error.message)}`); return; }
+      showName(name);
+    });
+    f.append(i, save, cancel); who.append(f); i.focus();
+  }
+
   async function start() {
     $("login").classList.add("hidden"); $("app").classList.remove("hidden");
     const h = new Date().getHours();
-    $("greeting").textContent = h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+    hello = h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+    $("greeting").textContent = hello;
     if (holderKey) {
       $("who").textContent = "Read-only view";
       setLive(true, "Every 10 s"); $("live").title = "This view checks for new activity every 10 seconds";
     } else {
       const { data: u } = await sb.auth.getUser();
-      $("who").textContent = u.user?.email || "";
+      showName(u.user?.user_metadata?.name || "");
       $("signout").classList.remove("hidden");
       const { data: adm } = await sb.rpc("is_admin");
       isAdmin = adm === true;
