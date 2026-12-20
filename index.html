@@ -431,6 +431,10 @@
   .login .links button { background: none; border: 0; color: var(--blue, #0a84ff); font: inherit; cursor: pointer; padding: 4px 2px; }
   .mykey { display: grid; gap: 14px; }
   .mykey .keyrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .mykey .moderow { display: grid; gap: 8px; justify-items: start; }
+  .mykey .moderow .k { font-size: .8125rem; font-weight: 600; letter-spacing: 0; }
+  .mykey .moderow .segmented button:disabled { opacity: .35; cursor: not-allowed; }
+  .mykey .moderow .muted { font-size: .8125rem; letter-spacing: 0; }
   .mykey .keyrow .key { font-size: 1.0625rem; padding: 8px 12px; border-radius: var(--r-sm); background: var(--fill); user-select: all; word-break: break-all; }
   .mykey ol { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; font-size: .9375rem; }
   .mykey code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .8125rem; background: var(--fill); padding: 1px 6px; border-radius: 6px; word-break: break-all; }
@@ -500,7 +504,13 @@
     </section>
 
     <section aria-labelledby="h-acc">
-      <div class="group-h"><h2 id="h-acc">Accounts</h2><span class="hint">live while MT5 runs</span></div>
+      <div class="group-h"><h2 id="h-acc">Accounts</h2><span class="hint">live while MT5 runs</span><span class="spacer"></span>
+        <div class="segmented hidden" id="kindFilter" role="group" aria-label="Show demo or real accounts and their bots">
+          <span class="thumb"></span>
+          <button type="button" data-k="all" aria-pressed="true">All</button>
+          <button type="button" data-k="demo" aria-pressed="false">Demo</button>
+          <button type="button" data-k="real" aria-pressed="false">Real</button>
+        </div></div>
       <div class="accounts" id="accounts"></div>
     </section>
 
@@ -532,7 +542,7 @@
         <form class="newlic" id="newLic">
           <label>Name<input class="field" name="holder" placeholder="Who is it for?" required maxlength="100"></label>
           <label>Accounts<input class="field" name="max" type="number" min="1" max="50" value="1"></label>
-          <label>Allowed on<select class="field" name="live"><option value="1">Demo + real</option><option value="0">Demo only</option></select></label>
+          <label>Allowed on<select class="field" name="live"><option value="both">Demo + real</option><option value="demo">Demo only</option><option value="real">Real only</option></select></label>
           <label>Expires<input class="field" name="expires" type="date"></label>
           <button class="btn filled" type="submit">Create Key</button>
         </form>
@@ -604,6 +614,10 @@
   const when = (t) => t ? new Date(t).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "–";
   const ago = (t) => { const s = (Date.now() - new Date(t)) / 1000; return s < 90 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : s < 86400 ? Math.round(s / 3600) + " h ago" : Math.round(s / 86400) + " d ago"; };
   const acctId = (r) => r.login + "@" + r.server;
+  // 009: demo and real side by side (contest accounts count as demo)
+  const isReal = (r) => r.mode === "live";
+  let kindFilter = localStorage.getItem("pb_kind") || "all";
+  const useText = { demo: "Demo", real: "Real", both: "Demo + real" };
   const stale = (t) => Date.now() - new Date(t) > 3 * 60 * 1000;
   const stateClass = (b) => stale(b.updated_at) ? "stale" : /^running/.test(b.state || "") ? "run" : /switched off/.test(b.state || "") ? "stop" : "pause";
   const stateText = (b) => stale(b.updated_at) ? "No report " + ago(b.updated_at) : (b.state || "–").replace(/^./, (c) => c.toUpperCase());
@@ -659,7 +673,12 @@
       if (!cur || new Date(b.updated_at) > new Date(cur.updated_at)) accts.set(id, { ...b, count: (cur?.count || 0) + 1, openPl: (cur?.openPl || 0) + (+b.totals?.openPl || 0), todayPl: (cur?.todayPl || 0) + (+b.today?.result || 0) });
       else { cur.count++; cur.openPl += +b.totals?.openPl || 0; cur.todayPl += +b.today?.result || 0; }
     }
-    $("accounts").innerHTML = accts.size ? [...accts.values()].map((a, i) => `
+    const mixed = bots.some(isReal) && bots.some((b) => !isReal(b)), kf = mixed ? kindFilter : "all";
+    const kindOk = (r) => kf === "all" || (kf === "real") === isReal(r);
+    $("kindFilter").classList.toggle("hidden", !mixed);
+    if (mixed) placeSeg("kindFilter", (b) => b.dataset.k === kf);
+    const shown = [...accts.values()].filter(kindOk);
+    $("accounts").innerHTML = shown.length ? shown.map((a, i) => `
       <article class="card pad acct${acctRow(a)?.trading_halted ? " halted" : ""}${appear}" style="animation-delay:${i * 40}ms">
         <div class="eyebrow">${modeBadge(a.mode)}<span class="tnum">${esc(a.login)}</span><span>·</span><span>${esc(a.server)}</span>${licName(a.license_id) ? `<span>·</span><span>${esc(licName(a.license_id))}</span>` : ""}</div>
         <div class="hero tnum">${money(a.equity)}<span class="cur">${esc(a.currency || "")}</span></div>
@@ -671,7 +690,8 @@
         </div>
         ${masterRow(a)}
         <div class="foot"><span class="dot ${stale(a.updated_at) ? "stale" : "run"}"></span>${a.count} bot${a.count === 1 ? "" : "s"} · ${stale(a.updated_at) ? "no report " + ago(a.updated_at) : "reported " + ago(a.updated_at)}</div>
-      </article>`).join("") : `<div class="card pad muted">No bot has reported yet. Set the dashboard address and license key on a bot, then wait a minute.</div>`;
+      </article>`).join("") : accts.size ? `<div class="card pad muted">No ${kf} accounts. Choose All to see the others.</div>`
+      : `<div class="card pad muted">No bot has reported yet. Set the dashboard address and license key on a bot, then wait a minute.</div>`;
 
     // equity account picker
     const sel = $("eqAccount"), keep = sel.value;
@@ -702,7 +722,7 @@
         <div class="foot-row"><div class="more">${(b.open || []).length ? (b.open.length + " open trade" + (b.open.length > 1 ? "s" : "") + " · ") : ""}Details ›</div>${quickBtn(b, i)}</div>
       </article>`;
     };
-    const idx = bots.map((b, i) => i), act = idx.filter((i) => !isStopped(bots[i])), stp = idx.filter((i) => isStopped(bots[i]));
+    const idx = bots.map((b, i) => i).filter((i) => kindOk(bots[i])), act = idx.filter((i) => !isStopped(bots[i])), stp = idx.filter((i) => isStopped(bots[i]));
     const showStopped = localStorage.getItem("pb_show_stopped") === "1";
     $("bots").innerHTML = !bots.length ? `<div class="card pad muted">No bots yet.</div>`
       : act.length ? act.map((i) => botCard(bots[i], i)).join("") : `<div class="card pad muted">No bots running. Stopped bots are in the folder below.</div>`;
@@ -751,6 +771,7 @@
     const last = (data.events || [])[0]; $("actCount").textContent = last ? evAgo(last.ts) : "";
   }
   setInterval(() => document.querySelectorAll("#feed time").forEach((t) => (t.textContent = evAgo(t.getAttribute("datetime")))), 5000);
+  $("kindFilter").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b || !data) return; kindFilter = b.dataset.k; localStorage.setItem("pb_kind", kindFilter); render(); });
   $("actFilter").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b || !data) return; actFilter = b.dataset.f; renderFeed(); });
   $("feedMore").addEventListener("click", () => { feedLimit += 50; renderFeed(); });
 
@@ -1302,13 +1323,13 @@
         const st = l.revoked ? ["stop", "Revoked"] : expired ? ["pause", "Expired"] : ["run", "Active"];
         return `<tr><td>${esc(l.holder)}${l.holder_user_id ? ' <span class="chip" title="Created by this person when they signed up">signed up</span>' : ""}</td><td class="key opt">${esc(l.key)}</td>
           <td><span class="tnum">${used.length}/${esc(l.max_accounts)}</span> ${used.map((a) => `<span class="chip" title="${esc(a.server)}">${esc(a.login)} · ${esc(a.mode === "live" ? "real" : a.mode)}</span>`).join(" ")}</td>
-          <td class="opt">${l.allow_live ? "Demo + real" : "Demo only"}</td><td class="opt">${l.expires_at ? when(l.expires_at) : "Never"}</td>
+          <td class="opt">${!l.allow_live ? "Demo only (locked)" : useText[l.use_mode] || "Demo + real"}${l.max_per_mode ? ` <span class="muted">· ${esc(l.max_per_mode)} of each</span>` : ""}</td><td class="opt">${l.expires_at ? when(l.expires_at) : "Never"}</td>
           <td class="opt">${l.last_seen_at ? ago(l.last_seen_at) : '<span class="muted">Never</span>'}</td>
           <td><span class="chip"><span class="dot ${st[0]}"></span>${st[1]}</span></td>
           <td><div class="actions">
             <button class="btn plain" data-act="copykey" data-v="${esc(l.key)}">Copy Key</button>
             <button class="btn plain" data-act="copylink" data-v="${esc(base + "#key=" + l.key)}" title="Read-only dashboard for this person">Copy View Link</button>
-            <button class="btn plain" data-act="${l.allow_live ? "demoonly" : "allowreal"}" data-id="${esc(l.id)}" title="${l.allow_live ? "Stop this key working on real accounts" : "Let this key work on real accounts too"}">${l.allow_live ? "Demo Only" : "Allow Real"}</button>
+            <button class="btn plain" data-act="${l.allow_live ? "demoonly" : "allowreal"}" data-id="${esc(l.id)}" title="${l.allow_live ? "Lock this key to demo accounts, whatever its holder chooses" : "Let this key work on real accounts too"}">${l.allow_live ? "Demo Only" : "Allow Real"}</button>
             <button class="btn plain ${l.revoked ? "" : "destructive"}" data-act="${l.revoked ? "unrevoke" : "revoke"}" data-id="${esc(l.id)}">${l.revoked ? "Reactivate" : "Revoke"}</button>
             ${used.length ? `<button class="btn plain" data-act="unbind" data-id="${esc(l.id)}" title="Free this key so it can bind to a different account">Reset Accounts</button>` : ""}
           </div></td></tr>`;
@@ -1326,16 +1347,41 @@
       <div class="keyrow"><span class="key">${esc(l.key)}</span>
         <button class="btn" data-act="copykey" data-v="${esc(l.key)}">Copy Key</button>
         <span class="chip"><span class="dot ${st[0]}"></span>${st[1]}</span></div>
-      <div class="muted">Works on ${l.max_accounts === 1 ? "1 MT5 account" : esc(l.max_accounts) + " MT5 accounts"} ·
-        ${l.allow_live ? "demo and real accounts" : "demo accounts only (ask for real-account access when you're ready)"} ·
+      ${modeRow(l)}
+      <div class="muted">Works on ${l.max_per_mode ? `${esc(l.max_per_mode)} demo and ${esc(l.max_per_mode)} real MT5 account${l.max_per_mode > 1 ? "s" : ""}` : l.max_accounts === 1 ? "1 MT5 account" : esc(l.max_accounts) + " MT5 accounts"} ·
         ${used.length ? "connected to " + used.map((a) => esc(a.login) + " (" + esc(a.mode === "live" ? "real" : a.mode) + ")").join(", ") : "not connected yet"}</div>
       ${used.length ? "" : `<ol>
         <li>Get the PaperBot package (<code>PaperBot.ex5</code> and the <code>Settings</code> files) and follow its <code>READ-ME-FIRST</code>.</li>
         <li>In MT5: <b>Tools → Options → Expert Advisors</b>, tick <b>Allow WebRequest for listed URL</b> and add <code>${esc(ingest)}</code>.</li>
         <li>On each bot's <b>Inputs</b> tab, paste the key above into <b>License key</b>.</li>
+        <li>For a real account, choose <b>Real</b> or <b>Demo + real</b> above, and untick <b>Allow DLL imports</b> in the same Options tab (the bot won't trade real money while it's on).</li>
         <li>Within a minute your account and bots appear on this page. The key binds to the first MT5 account it runs on.</li>
       </ol>`}`;
+    placeSeg("modeSeg", (b) => b.getAttribute("aria-pressed") === "true");
   }
+
+  // Demo / Real / Demo + real chooser for the holder's own key (009)
+  const modeHelp = {
+    demo: "Bots trade on your demo account. A real account is turned away.",
+    real: "Bots trade real money on your real account. A demo account is turned away.",
+    both: "Run a demo account and a real account side by side.",
+  };
+  function modeRow(l) {
+    const cur = l.use_mode || "both";
+    const btn = (m) => `<button type="button" data-mode="${m}" aria-pressed="${m === cur}"${!l.allow_live && m !== "demo" ? " disabled" : ""}>${useText[m]}</button>`;
+    return `<div class="moderow"><span class="k" id="modeK">Use this key on</span>
+      <div class="segmented" id="modeSeg" role="group" aria-labelledby="modeK"><span class="thumb"></span>${btn("demo")}${btn("real")}${btn("both")}</div>
+      <span class="muted">${l.allow_live ? modeHelp[cur] : "Real accounts are switched off for this key by the admin." + (cur === "demo" ? "" : " Choose Demo to keep using your demo account.")}</span></div>`;
+  }
+  document.addEventListener("click", async (ev) => {
+    const b = ev.target.closest("#modeSeg button[data-mode]"); if (!b || !myLic || b.disabled) return;
+    const m = b.dataset.mode, cur = myLic.use_mode || "both";
+    if (m === cur) return;
+    if (m !== "demo" && cur === "demo" && !confirm("Bots on your real account will trade real money. Turn on real-account trading?")) return;
+    const { error } = await sb.rpc("set_my_mode", { m });
+    if (error) return alert(error.message);
+    myLic = { ...myLic, use_mode: m }; renderMyKey();
+  });
 
   // ---------- actions ----------
   document.addEventListener("click", async (ev) => {
@@ -1363,7 +1409,7 @@
     const f = ev.target, btn = f.querySelector("button"); btn.disabled = true;
     const exp = f.expires.value ? new Date(f.expires.value + "T23:59:59Z").toISOString() : null;
     const { data: user } = await sb.auth.getUser();
-    const { error } = await sb.from("licenses").insert({ owner_id: user.user.id, holder: f.holder.value.trim(), max_accounts: +f.max.value || 1, allow_live: f.live.value === "1", expires_at: exp });
+    const { error } = await sb.from("licenses").insert({ owner_id: user.user.id, holder: f.holder.value.trim(), max_accounts: +f.max.value || 1, allow_live: f.live.value !== "demo", use_mode: f.live.value, expires_at: exp });
     btn.disabled = false;
     if (error) return alert(error.message);
     f.reset(); await refresh();
